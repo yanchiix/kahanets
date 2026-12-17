@@ -1,0 +1,4 @@
+# Текстові файли зберігаються з LF; двійкові не чіпаємо
+* text=auto eol=lf
+*.png binary
+*.docx binary
