@@ -67,6 +67,7 @@ export const DEPTH = {
   decor: 5,
   objects: 10,
   labels: 19,
+  grade: 25,
   glow: 30,
   darkness: 40,
   lightRing: 45,
@@ -75,6 +76,30 @@ export const DEPTH = {
   fx: 60,
   hud: 100,
   overlay: 200,
+};
+
+// Освітлення: кольорова градація сцени (множення) і вигляд полум'я
+export const LIGHT = {
+  gradeDay: 0xffffff, // без змін
+  gradeDusk: 0xffc386, // золота година
+  gradeNight: 0xaab4dc, // холодна ніч (м'яко: основний холод дає темрява)
+  gradeDawn: 0xffd3c0, // рожевуватий світанок
+  darkness: 0x0a0f26, // колір темряви — глибока синьо-чорна ніч
+  glowColor: 0xffa24a, // тепла пляма світла на землі
+  glowAlpha: 0.32,
+  haloColor: 0xffc46a, // ореол навколо вогника
+  haloAlpha: 0.55,
+  haloSize: 70, // px
+  ringColor: 0xffd27a,
+  ringAlpha: 0.1, // ледь помітна межа безпеки
+  dangerColor: 0xff4a36, // пульсація межі при малій олії
+  flameOuter: 0xff7a1a,
+  flameMid: 0xffb347,
+  flameCore: 0xfff3c4,
+  flameWidth: 6, // px, при повному каганці
+  flameHeight: 17,
+  flameMinScale: 0.5, // розмір полум'я при майже порожньому каганці
+  emberEvery: 220, // мс між іскрами
 };
 
 export const FONT = {

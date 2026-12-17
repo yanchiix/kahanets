@@ -103,3 +103,31 @@ export function groundShadow(g, cx, cy, rx, ry, alpha = 0.2) {
 
 // Глибина за «ногами» об'єкта: що нижче на екрані, то ближче до глядача
 export const ySortDepth = (base, y) => base + y / 100;
+
+// Плавний одновимірний шум 0..1 — для природного мерехтіння полум'я
+const hash = (n) => {
+  const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return s - Math.floor(s);
+};
+export function noise1(t) {
+  const i = Math.floor(t);
+  const f = t - i;
+  const u = f * f * (3 - 2 * f);
+  return hash(i) + (hash(i + 1) - hash(i)) * u;
+}
+// Кілька октав шуму: повільне «дихання» + дрібне тремтіння
+export const flickerNoise = (t, seed = 0) =>
+  0.55 * noise1(t * 2.1 + seed) + 0.3 * noise1(t * 5.3 + seed * 3.7) + 0.15 * noise1(t * 11.7 + seed * 7.1);
+
+export const smooth = (k) => {
+  const x = Math.max(0, Math.min(1, k));
+  return x * x * (3 - 2 * x);
+};
+export const lerp = (a, b, k) => a + (b - a) * k;
+
+export function lerpColor(c1, c2, k) {
+  const r = Math.round(lerp((c1 >> 16) & 255, (c2 >> 16) & 255, k));
+  const g = Math.round(lerp((c1 >> 8) & 255, (c2 >> 8) & 255, k));
+  const b = Math.round(lerp(c1 & 255, c2 & 255, k));
+  return (r << 16) | (g << 8) | b;
+}

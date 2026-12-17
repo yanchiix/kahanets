@@ -27,8 +27,9 @@ export default class Farm {
     this.rng = makeRng(2026);
     this.colliders = scene.physics.add.staticGroup();
 
+    this.baked = []; // статична графіка, яку після малювання «запікаємо» в текстури
     this.buildPaths();
-    const ground = scene.add.graphics().setDepth(DEPTH.ground);
+    const ground = this.staticGfx(DEPTH.ground, [0, 0, W, H]);
     this.drawGround(ground);
     this.drawFence();
 
@@ -49,12 +50,31 @@ export default class Farm {
     this.createBarrels();
     this.createHives();
     this.bees = scene.add.graphics().setDepth(DEPTH.labels - 0.5);
+    this.bake();
   }
 
   // ---------- службове ----------
 
-  objGfx(baseY) {
-    return this.scene.add.graphics().setDepth(ySortDepth(DEPTH.objects, baseY));
+  // Graphics у WebGL перемальовує всі фігури щокадру, тому статичне малюємо один раз:
+  // кожен об'єкт — у власну RenderTexture розміром зі свою рамку box = [x, y, w, h]
+  staticGfx(depth, box) {
+    const g = this.scene.add.graphics().setDepth(depth);
+    this.baked.push({ g, box });
+    return g;
+  }
+
+  objGfx(baseY, box) {
+    return this.staticGfx(ySortDepth(DEPTH.objects, baseY), box);
+  }
+
+  bake() {
+    this.baked.forEach(({ g, box }) => {
+      const [x, y, w, h] = box.map(Math.round);
+      const rt = this.scene.add.renderTexture(x, y, w, h).setOrigin(0).setDepth(g.depth);
+      rt.draw(g, -x, -y);
+      g.destroy();
+    });
+    this.baked = [];
   }
 
   label(x, y, text, angle = 0) {
@@ -180,7 +200,7 @@ export default class Farm {
     const { leftX, bottomY, topY } = M.fence;
 
     // лівий тин (видно «згори» — як драбинка)
-    const gl = this.scene.add.graphics().setDepth(DEPTH.decor);
+    const gl = this.staticGfx(DEPTH.decor, [leftX - 20, topY - 20, 40, bottomY - topY + 40]);
     inkLine(gl, r, leftX - 4, topY, leftX - 4, bottomY, 3, C.wood, 1);
     inkLine(gl, r, leftX + 4, topY, leftX + 4, bottomY, 3, C.wood, 1);
     for (let y = topY; y <= bottomY; y += 24) {
@@ -188,7 +208,7 @@ export default class Farm {
     }
 
     // нижній тин (вид спереду): кілки, дві жердини, лозове плетіння
-    const gb = this.objGfx(bottomY + 4);
+    const gb = this.objGfx(bottomY + 4, [0, bottomY - 44, W, 60]);
     gb.lineStyle(1.6, C.woodDark, 0.8);
     for (let x = leftX; x < W; x += 7) gb.lineBetween(x, bottomY - 15, x + 4, bottomY - 5);
     inkLine(gb, r, leftX, bottomY - 16, W, bottomY - 16, 4, C.woodLight, 1);
@@ -206,7 +226,7 @@ export default class Farm {
     const x1 = b.x + b.w / 2;
     const y0 = b.y - b.h / 2;
     const y1 = b.y + b.h / 2;
-    const g = this.objGfx(y1);
+    const g = this.objGfx(y1, [x0 - 40, y0 - 110, x1 - x0 + 80, y1 - y0 + 140]);
     this.addCollider(b.x, b.y, b.w, b.h);
     let top = y0;
 
@@ -442,7 +462,7 @@ export default class Farm {
     const r = this.rng;
     const { x, y, r: R } = M.well;
     this.addCollider(x, y, R * 2, R * 2);
-    const g = this.objGfx(y + R);
+    const g = this.objGfx(y + R, [x - 64, y - 100, 140, 150]);
     groundShadow(g, x + 4, y + R, R + 8, 7, 0.24);
     // стовпи
     inkRect(g, r, x - R - 1, y - 58, 6, 58, C.wood, { width: 2, amp: 0.4 });
@@ -483,7 +503,7 @@ export default class Farm {
     const { x, y, r: R } = M.oven;
     this.addCollider(x, y, R * 2, R * 2);
     const base = y + R;
-    const g = this.objGfx(base);
+    const g = this.objGfx(base, [x - 44, y - 70, 92, 110]);
     groundShadow(g, x + 4, base, R + 6, 6, 0.24);
     const dome = [];
     for (let i = 0; i <= 16; i++) {
@@ -501,7 +521,7 @@ export default class Farm {
     const r = this.rng;
     M.trees.forEach(({ x, y }) => {
       this.addCollider(x, y, M.treeTrunk * 2, M.treeTrunk * 2);
-      const g = this.objGfx(y + 6);
+      const g = this.objGfx(y + 6, [x - 56, y - 100, 112, 124]);
       const R = M.treeR;
       groundShadow(g, x + 4, y + 6, R * 0.85, 7, 0.26);
       // стовбур і гілки
@@ -543,7 +563,7 @@ export default class Farm {
   drawSunflowers() {
     const r = this.rng;
     M.sunflowers.forEach(({ x, y }) => {
-      const g = this.objGfx(y + 18);
+      const g = this.objGfx(y + 18, [x - 24, y - 24, 48, 50]);
       inkLine(g, r, x, y + 18, x, y, 2.4, 0x4f7a32, 0.4);
       g.fillStyle(0x5f8a3a).fillPoints(leafPoints(x, y + 12, 10, 5, -0.4, 6), true).fillPoints(leafPoints(x, y + 8, 10, 5, Math.PI + 0.4, 6), true);
       for (let i = 0; i < 12; i++) {
@@ -558,7 +578,7 @@ export default class Farm {
     const r = this.rng;
     const { x, y } = M.lamp;
     this.addCollider(x, y + 4, 34, 22);
-    const g = this.objGfx(y + 14);
+    const g = this.objGfx(y + 14, [x - 44, y - 44, 92, 72]);
     groundShadow(g, x + 3, y + 14, 24, 6, 0.26);
     inkRect(g, r, x - 18, y - 6, 36, 20, C.wood, { width: 2.4, amp: 0.5 });
     g.lineStyle(1.2, C.woodDark, 0.8).lineBetween(x - 8, y - 2, x - 9, y + 12).lineBetween(x + 7, y - 3, x + 8, y + 12);
@@ -628,7 +648,7 @@ export default class Farm {
   // кущ калини: гілочки, осіннє листя, червоні грона
   kalyna(x, y) {
     const r = this.rng;
-    const g = this.objGfx(y);
+    const g = this.objGfx(y, [x - 42, y - 44, 84, 56]);
     groundShadow(g, x + 2, y, 16, 4, 0.18);
     const tips = [];
     for (let i = 0; i < 6; i++) {
@@ -657,7 +677,7 @@ export default class Farm {
   // жовтий бур'ян / золотарник
   weed(x, y) {
     const r = this.rng;
-    const g = this.objGfx(y);
+    const g = this.objGfx(y, [x - 16, y - 26, 32, 32]);
     for (let i = 0; i < 4; i++) {
       const tx = x + r.range(-7, 7);
       const ty = y - r.range(10, 18);
