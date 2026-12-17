@@ -693,30 +693,19 @@ export default class Farm {
     this.barrels = BALANCE.barrels.map((cfg) => {
       const b = { ...cfg };
       // низ діжки на рівні низу колайдера (y + 12)
+      // скільки олії в діжці, не видно: гравець пам'ятає сам
       b.sprite = s.add.image(b.x, b.y, 'barrel').setOrigin(0.5, 0.6).setDepth(ySortDepth(DEPTH.objects, b.y + 12));
-      b.text = s.add
-        .text(b.x + 17, b.y - 2, '', { ...LABEL_STYLE, fontSize: '17px' })
-        .setOrigin(0, 0.5)
-        .setDepth(DEPTH.labels);
       this.addCollider(b.x, b.y, 24, 24);
-      this.refreshBarrel(b);
       return b;
     });
-  }
-
-  refreshBarrel(b) {
-    b.sprite.setTexture(b.jugs > 0 ? 'barrel' : 'barrelEmpty');
-    b.text.setText(`×${b.jugs}`);
-    b.text.setColor(b.jugs > 0 ? LABEL_STYLE.color : '#c9b08c');
   }
 
   createHives() {
     const s = this.scene;
     this.hives = M.hives.map((h) => {
-      const hive = { ...h, has: h.honey };
+      const hive = { ...h, has: false }; // мед з'являється лише вночі (stockHoney)
       s.add.image(h.x, h.y + 11, 'hive').setOrigin(0.5, 0.94).setDepth(ySortDepth(DEPTH.objects, h.y + 11));
       this.addCollider(h.x, h.y, 26, 22);
-      hive.icon = s.add.image(h.x, h.y - 44, 'honey').setDepth(DEPTH.labels).setVisible(hive.has);
       return hive;
     });
   }
@@ -750,30 +739,31 @@ export default class Farm {
   takeJug(b) {
     if (b.jugs <= 0) return false;
     b.jugs -= 1;
-    this.refreshBarrel(b);
     return true;
   }
 
   takeHoney(h) {
     if (!h.has) return false;
     h.has = false;
-    h.icon.setVisible(false);
     return true;
   }
 
+  // Ніч: у «медові» ночі в одному випадковому вулику (де меду ще немає) з'являється мед
+  stockHoney(night) {
+    if (!BALANCE.honey.nights.includes(night)) return;
+    const empty = this.hives.filter((h) => h.honey && !h.has);
+    if (empty.length) Phaser.Utils.Array.GetRandom(empty).has = true;
+  }
+
   // Світанок: ближні діжки відновлюються частково, дальні — більше
-  // Вулики з медом наповнюються по черзі: кожен — раз на honey.refillEvery днів
-  refill(day) {
-    this.barrels.forEach((b) => {
-      b.jugs = Math.min(b.max, b.jugs + b.refill);
-      this.refreshBarrel(b);
-    });
-    this.hives
-      .filter((h) => h.honey)
-      .forEach((h, i) => {
-        if ((day + i) % BALANCE.honey.refillEvery !== 0) return;
-        h.has = true;
-        h.icon.setVisible(true);
+  // Світанок: олію непомітно довозять у кілька випадкових діжок
+  refill() {
+    const R = BALANCE.barrelRefill;
+    const n = Phaser.Math.Between(R.count[0], R.count[1]);
+    Phaser.Utils.Array.Shuffle([...this.barrels])
+      .slice(0, n)
+      .forEach((b) => {
+        b.jugs = Math.min(b.max, b.jugs + Phaser.Math.Between(R.jugs[0], R.jugs[1]));
       });
   }
 

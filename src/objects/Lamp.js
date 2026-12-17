@@ -22,6 +22,8 @@ export default class Lamp {
     this.ignite = 0; // 0..1 — наскільки розгорілось полум'я
     this.outTimer = 0; // с без світла вночі
     this.flashT = 0; // залишок «Спалаху»
+    this.level = BALANCE.flame.start; // сила полум'я: 0 тліє, 1 горить, 2 палає
+    this.mods = { radius: 1, burn: 1, flicker: 1 }; // множники нічної події
     this.smoothR = 0; // радіус, що плавно наздоганяє цільовий
     this.visualR = 0; // радіус з мерехтінням (для малювання)
 
@@ -60,9 +62,35 @@ export default class Lamp {
     return L.Rmin + (this.Rmax - L.Rmin) * this.fill;
   }
 
+  get flameCfg() {
+    return BALANCE.flame.levels[this.level];
+  }
+
+  // Радіус з урахуванням сили полум'я й нічної події (без «Спалаху»)
+  get lightRadius() {
+    return this.baseRadius * this.flameCfg.radius * this.mods.radius;
+  }
+
+  // Множник витрати олії від сили полум'я й події
+  get burnMult() {
+    return this.flameCfg.burn * this.mods.burn;
+  }
+
+  get meltMult() {
+    return this.flameCfg.melt;
+  }
+
+  // Повертає true, якщо сила полум'я змінилась
+  setLevel(level) {
+    const next = Math.max(0, Math.min(BALANCE.flame.levels.length - 1, level));
+    if (next === this.level) return false;
+    this.level = next;
+    return true;
+  }
+
   get targetRadius() {
     if (!this.lit) return 0;
-    return this.flashT > 0 ? this.baseRadius * BALANCE.flash.radiusMult : this.baseRadius;
+    return this.flashT > 0 ? this.lightRadius * BALANCE.flash.radiusMult : this.lightRadius;
   }
 
   // Ігровий радіус безпеки (плавний, без мерехтіння)
@@ -74,6 +102,7 @@ export default class Lamp {
     this.night = true;
     this.lit = this.F > 0;
     this.outTimer = 0;
+    this.level = BALANCE.flame.start;
   }
 
   endNight() {
@@ -81,6 +110,7 @@ export default class Lamp {
     this.lit = false;
     this.outTimer = 0;
     this.flashT = 0;
+    this.level = BALANCE.flame.start;
   }
 
   // Вночі олія горить зі швидкістю rate за секунду; при F = 0 світло гасне
@@ -130,7 +160,7 @@ export default class Lamp {
     this.smoothR += (this.targetRadius - this.smoothR) * Math.min(1, lerpK * dt);
 
     // мерехтіння: при малій олії сильніше й нервовіше
-    const amp = this.lowOil ? L.flickerLow : L.flickerNormal;
+    const amp = (this.lowOil ? L.flickerLow : L.flickerNormal) * this.mods.flicker;
     const n = flickerNoise(t * (this.lowOil ? 1.8 : 1), 1) - 0.5;
     this.visualR = this.smoothR * (1 + amp * 2 * n);
     this.flick = n;
@@ -142,7 +172,10 @@ export default class Lamp {
   drawFlame(t) {
     const g = this.flame;
     g.clear();
-    const s = this.ignite * (LIGHT.flameMinScale + (1 - LIGHT.flameMinScale) * this.fill);
+    const s =
+      this.ignite *
+      (LIGHT.flameMinScale + (1 - LIGHT.flameMinScale) * this.fill) *
+      (this.night ? this.flameCfg.radius : 1); // тліє — маленьке, палає — високе
 
     if (s < 0.03) {
       this.halo.setAlpha(0);
@@ -160,7 +193,7 @@ export default class Lamp {
       [LIGHT.flameMid, 0.95, 0.68, 0.72],
       [LIGHT.flameCore, 1, 0.36, 0.42],
     ];
-    const nervous = this.lowOil ? 1.7 : 1;
+    const nervous = (this.lowOil ? 1.7 : 1) * (this.mods.flicker > 1 ? 1.4 : 1);
     layers.forEach(([color, alpha, kw, kh], k) => {
       const n1 = flickerNoise(t * 2.6 * nervous, 10 + k * 3);
       const n2 = noise1(t * 7 * nervous + k * 11);

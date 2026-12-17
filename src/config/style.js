@@ -125,6 +125,8 @@ export const HUD = {
   centerW: 230,
   rightW: 132,
   panelH: 64,
+  flameW: 170, // панель сили полум'я
+  gap: 12, // між панелями
   oilBarW: 176,
   oilBarH: 14,
   oilColor: 0xf2b632,

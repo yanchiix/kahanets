@@ -19,6 +19,9 @@ export default class Shadows {
     this.schedule = [];
     this.t = 0;
     this.stats = { melted: 0, reachedLamp: 0, stolen: 0, hits: 0, flashed: 0 };
+    this.eyes = []; // очі попередження на краю
+    this.speedMult = 1; // множник нічної події
+    this.n = 1;
 
     // дим, що здіймається з тіні, яка тане, і хмарка, коли вона розсипається
     this.smoke = scene.add
@@ -50,52 +53,130 @@ export default class Shadows {
     return this.list.length;
   }
 
-  // Розклад ночі: W(N) повзунів зграями протягом spawnWindow ночі, Сутіні — між spawnFrom і spawnTo.
-  // countMult < 1 — менше тіней (швидкий режим для відео)
-  startNight(n, duration, countMult = 1) {
+  // Розклад ночі: W(N) повзунів хвилями випадкового розміру з випадкових боків і з нерівними
+  // паузами (вкладаються в spawnWindow ночі). Сутіні — між spawnFrom і spawnTo.
+  // opts: countMult (?fast), quiet (затишшя: с без хвиль, потім подвійна), speed (множник швидкості)
+  startNight(n, duration, { countMult = 1, quiet = 0, burstMult = 1, speed = 1 } = {}) {
+    const WV = BALANCE.waves;
     this.t = 0;
     this.n = n;
+    this.speedMult = speed;
+    this.clearEyes();
     const total = Math.max(S.packSize, Math.round(crawlersForNight(n) * countMult));
-    const packs = Math.ceil(total / S.packSize);
-    const window = duration * S.spawnWindow;
-    const gap = window / packs;
-    this.schedule = [];
+    const maxSize = n === 1 ? WV.firstSizeMax : WV.sizeMax;
+    const sizes = [];
     let left = total;
-    for (let i = 0; i < packs; i++) {
-      const size = Math.min(S.packSize, left);
+    while (left > 0) {
+      let size = Math.min(left, Phaser.Math.Between(WV.sizeMin, maxSize));
+      if (left - size === 1) size += 1; // без самотньої тіні наприкінці
+      sizes.push(size);
       left -= size;
-      const at = Math.max(0, i * gap + Phaser.Math.FloatBetween(-S.spawnJitter, S.spawnJitter) * gap);
-      this.schedule.push({ at, size, kind: 'crawler' });
     }
+    // затишшя: дві перші хвилі зливаються в одну подвійну після тиші
+    if (quiet > 0 && sizes.length > 1) {
+      const burst = Math.round((sizes.shift() + sizes.shift()) * (burstMult / 2));
+      sizes.unshift(burst);
+    }
+    const start = quiet > 0 ? quiet : n === 1 ? WV.firstAtNight1 : WV.firstAt;
+    const end = duration * S.spawnWindow;
+    const weights = sizes.map(() => 1 + WV.gapRandom * (Math.random() * 2 - 1));
+    const sum = weights.reduce((a, b) => a + b, 0) - weights[weights.length - 1];
+    let acc = 0;
+    this.schedule = sizes.map((size, i) => {
+      const at = sizes.length === 1 ? start : start + ((end - start) * acc) / sum;
+      acc += weights[i];
+      const double = (n >= WV.doubleFrom && size >= 4 && Math.random() < WV.doubleChance) || (quiet > 0 && i === 0);
+      return { at, size, sides: double ? 2 : 1, kind: 'crawler', warned: false };
+    });
     const sutins = sutinsForNight(n);
     for (let i = 0; i < sutins; i++) {
       const k = sutins === 1 ? 0.5 : i / (sutins - 1);
-      this.schedule.push({ at: duration * Phaser.Math.Linear(SU.spawnFrom, SU.spawnTo, k), size: 1, kind: 'sutin' });
+      this.schedule.push({ at: duration * Phaser.Math.Linear(SU.spawnFrom, SU.spawnTo, k), size: 1, kind: 'sutin', warned: true });
     }
     this.schedule.sort((a, b) => a.at - b.at);
   }
 
-  edgePoint() {
+  // Точка на краю: бік за вагами (левада — ліворуч і внизу), позиція очей трохи всередині екрана
+  edgeSpot() {
     const w = S.edgeWeights;
-    const m = S.edgeMargin;
+    const inset = BALANCE.waves.eyesInset;
+    const top = BALANCE.map.hud + inset;
     const roll = Math.random() * (w.left + w.bottom + w.top + w.right);
-    if (roll < w.left) return { x: -m, y: Phaser.Math.Between(80, H - 20) };
-    if (roll < w.left + w.bottom) return { x: Phaser.Math.Between(20, W - 20), y: H + m };
-    if (roll < w.left + w.bottom + w.top) return { x: Phaser.Math.Between(20, W - 20), y: -m };
-    return { x: W + m, y: Phaser.Math.Between(80, H - 20) };
+    if (roll < w.left) return { side: 'left', x: inset, y: Phaser.Math.Between(top + 20, H - 40) };
+    if (roll < w.left + w.bottom) return { side: 'bottom', x: Phaser.Math.Between(40, W - 40), y: H - inset };
+    if (roll < w.left + w.bottom + w.top) return { side: 'top', x: Phaser.Math.Between(40, W - 40), y: top };
+    return { side: 'right', x: W - inset, y: Phaser.Math.Between(top + 20, H - 40) };
   }
 
-  spawnPack(entry) {
-    const p = this.edgePoint();
-    if (entry.kind === 'sutin') {
-      this.spawnSutin(p.x, p.y);
+  // Попередження: на краю, звідки прийде хвиля, загоряються пари очей
+  warn(wave) {
+    wave.warned = true;
+    wave.spots = [];
+    const sides = [];
+    for (let k = 0; k < wave.sides; k++) {
+      let spot = this.edgeSpot();
+      for (let tries = 0; tries < 5 && sides.includes(spot.side); tries++) spot = this.edgeSpot();
+      sides.push(spot.side);
+      const count = Math.ceil((wave.size - wave.spots.length) / (wave.sides - k)); // порівну між боками
+      for (let i = 0; i < count; i++) {
+        const along = spot.side === 'left' || spot.side === 'right';
+        const x = Phaser.Math.Clamp(spot.x + (along ? 0 : Phaser.Math.FloatBetween(-S.packSpread, S.packSpread) * 1.4), 20, W - 20);
+        const y = Phaser.Math.Clamp(spot.y + (along ? Phaser.Math.FloatBetween(-S.packSpread, S.packSpread) * 1.4 : 0), 20, H - 20);
+        const eyes = this.scene.add.image(x, y, 'eyes').setDepth(DEPTH.shadows).setAlpha(0).setScale(BALANCE.waves.eyesScale);
+        this.scene.tweens.add({ targets: eyes, alpha: 1, duration: 400, delay: i * 140 });
+        // мружаться в різний час
+        this.scene.tweens.add({
+          targets: eyes,
+          scaleY: 0.15,
+          duration: 90,
+          yoyo: true,
+          repeat: -1,
+          repeatDelay: Phaser.Math.Between(700, 1500),
+          delay: Phaser.Math.Between(300, 900),
+        });
+        wave.spots.push({ x, y, eyes });
+        this.eyes.push(eyes);
+      }
+    }
+    if (!this.warnedOnce) {
+      this.warnedOnce = true;
+      this.scene.events.emit('first-warning');
+    }
+  }
+
+  spawnWave(wave) {
+    if (wave.kind === 'sutin') {
+      const p = this.edgeSpot();
+      const out = this.outward(p);
+      this.spawnSutin(out.x, out.y);
       return;
     }
-    for (let i = 0; i < entry.size; i++) {
-      const x = p.x + Phaser.Math.FloatBetween(-S.packSpread, S.packSpread);
-      const y = p.y + Phaser.Math.FloatBetween(-S.packSpread, S.packSpread);
+    if (!wave.warned) this.warn(wave);
+    wave.spots.forEach(({ x, y, eyes }) => {
+      if (eyes) {
+        this.scene.tweens.killTweensOf(eyes);
+        eyes.destroy();
+        this.eyes = this.eyes.filter((e) => e !== eyes);
+      }
       this.spawn(x, y);
-    }
+    });
+  }
+
+  // Точка трохи за краєм екрана від позиції на краю (Сутінь приходить непомітно)
+  outward(p) {
+    const m = S.edgeMargin;
+    if (p.side === 'left') return { x: -m, y: p.y };
+    if (p.side === 'right') return { x: W + m, y: p.y };
+    if (p.side === 'top') return { x: p.x, y: -m };
+    return { x: p.x, y: H + m };
+  }
+
+  clearEyes() {
+    (this.eyes || []).forEach((e) => {
+      this.scene.tweens.killTweensOf(e);
+      e.destroy();
+    });
+    this.eyes = [];
   }
 
   spawn(x, y) {
@@ -107,7 +188,7 @@ export default class Shadows {
       sprite,
       hp: S.hp,
       maxHp: S.hp,
-      speed: speedForNight(this.n),
+      speed: speedForNight(this.n) * this.speedMult,
       phase: Math.random() * Math.PI * 2,
       heading: Math.atan2(this.lamp.y - y, this.lamp.x - x),
       push: null,
@@ -124,7 +205,7 @@ export default class Shadows {
       sprite,
       hp: SU.hp,
       maxHp: SU.hp,
-      speed: speedForNight(this.n) * SU.speedMult,
+      speed: speedForNight(this.n) * SU.speedMult * this.speedMult,
       phase: Math.random() * Math.PI * 2,
       state: 'approach', // approach → wait → dash; або lunge на гравця
       angle: Math.atan2(y - this.lamp.y, x - this.lamp.x), // кут навколо каганця
@@ -138,7 +219,11 @@ export default class Shadows {
 
   update(dt) {
     this.t += dt;
-    while (this.schedule.length && this.schedule[0].at <= this.t) this.spawnPack(this.schedule.shift());
+    const tg = BALANCE.waves.telegraph;
+    this.schedule.forEach((w) => {
+      if (!w.warned && this.t >= w.at - tg) this.warn(w);
+    });
+    while (this.schedule.length && this.schedule[0].at <= this.t) this.spawnWave(this.schedule.shift());
 
     const lamp = this.lamp;
     const player = this.player;
@@ -159,7 +244,7 @@ export default class Shadows {
 
       // у світлі тане (GDD: τ за секунду)
       if (inLight) {
-        s.hp -= S.tau * dt;
+        s.hp -= S.tau * lamp.meltMult * dt;
         s.wispT -= dt;
         if (s.wispT <= 0) {
           s.wispT = s.kind === 'sutin' ? SU.wispEvery : S.wispEvery;
@@ -315,5 +400,6 @@ export default class Shadows {
   clearAll() {
     for (let i = this.list.length - 1; i >= 0; i--) this.kill(i, true);
     this.schedule = [];
+    this.clearEyes();
   }
 }

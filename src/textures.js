@@ -170,6 +170,28 @@ export function makeTextures(scene) {
   g.generateTexture('spark', 8, 8);
   g.clear();
 
+  // Очі в темряві на краю мапи — попередження про хвилю: розкосі, з теплим ореолом
+  [11, 33].forEach((x, k) => {
+    const tilt = k === 0 ? 0.12 : -0.12;
+    g.fillStyle(0xff8a2a, 0.18).fillCircle(x, 10, 10);
+    g.fillStyle(0xff9b3d, 0.35).fillCircle(x, 10, 6.5);
+    g.fillStyle(0xffc96b, 1).fillPoints(
+      [
+        { x: x - 7, y: 10 + tilt * 20 },
+        { x: x - 2, y: 6.5 },
+        { x: x + 5, y: 8 - tilt * 10 },
+        { x: x + 7, y: 10 - tilt * 20 },
+        { x: x + 2, y: 13 },
+        { x: x - 4, y: 12.5 },
+      ],
+      true
+    );
+    g.fillStyle(0xfff0c2, 1).fillEllipse(x, 9.6, 5, 3.4);
+    g.fillStyle(0x1a0d0d, 1).fillEllipse(x + 0.5, 9.8, 1.6, 5.4);
+  });
+  g.generateTexture('eyes', 44, 20);
+  g.clear();
+
   g.destroy();
 
   // клапоть диму від тіні — м'який, без чіткого краю

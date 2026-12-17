@@ -23,6 +23,7 @@ export default class Lighting {
     this.eraser = scene.make.image({ key: 'light', add: false });
     // межа безпеки
     this.ring = scene.add.graphics().setDepth(DEPTH.lightRing);
+    this.darkMult = 1; // нічна подія «Повня» робить темряву світлішою
   }
 
   update(level, gradeColor, lamp, player, time) {
@@ -38,7 +39,7 @@ export default class Lighting {
     } else {
       this.dark.setVisible(true);
       this.dark.clear();
-      this.dark.fill(LIGHT.darkness, level * BALANCE.phases.nightAlpha);
+      this.dark.fill(LIGHT.darkness, level * BALANCE.phases.nightAlpha * this.darkMult);
       if (lightR > 1) {
         this.eraser.setPosition(lamp.x, lamp.y).setScale(lightR / LIGHT_TEX).setAlpha(1);
         this.dark.erase(this.eraser);

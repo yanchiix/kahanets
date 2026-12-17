@@ -8,14 +8,14 @@ export const BALANCE = {
   nights: 5,
 
   phases: {
-    dayDuration: 60, // с, тривалість дня
-    nightDuration: 60, // с, тривалість ночі
-    duskWarning: 14, // с до кінця дня, коли починає сутеніти (золота година → сутінки)
+    dayDuration: 25, // с, тривалість дня: 2–3 ходки, кожна — рішення
+    nightDuration: 45, // с, тривалість ночі
+    duskWarning: 8, // с до кінця дня, коли починає сутеніти (золота година → сутінки)
     duskAlpha: 0.4, // наскільки темно наприкінці сутінок (частка від повної ночі)
-    nightRampIn: 4, // с, за які сутінки переходять у глибоку ніч
-    preDawn: 5, // с до кінця ночі, коли небо починає сіріти
+    nightRampIn: 3, // с, за які сутінки переходять у глибоку ніч
+    preDawn: 4, // с до кінця ночі, коли небо починає сіріти
     preDawnLevel: 0.8, // темрява перед світанком (частка від повної ночі)
-    dawnDuration: 3.5, // с, світанок: темрява розходиться, потім новий день
+    dawnDuration: 3, // с, світанок: темрява розходиться, потім новий день
     nightAlpha: 0.9, // непрозорість темряви вночі
     bannerTime: 3, // с, скільки висить банер «Ніч N»
   },
@@ -34,12 +34,12 @@ export const BALANCE = {
 
   lamp: {
     Fmax: 100, // максимальний рівень олії
-    startOil: 50, // олії на початку гри
+    startOil: 60, // олії на початку гри
     J: 15, // олії в одному жбані
     pourInterval: 0.5, // с на один жбан під час підливу
     Rmin: 60, // px, радіус при майже порожньому каганці
     Rmax: 260, // px, радіус при повному каганці
-    d0: 1.25, // витрата олії за секунду в ніч 1
+    d0: 1.3, // витрата олії за секунду в ніч 1 (при полум'ї «горить»)
     dGrowth: 0.15, // +15 % витрати за кожну наступну ніч
     Tg: 5, // с без світла до поразки
     lowOil: 0.25, // частка олії, нижче якої — тривога
@@ -51,6 +51,16 @@ export const BALANCE = {
     bodyRadius: 18, // px, коло зіткнень каганця
   },
 
+  // Сила полум'я (Q — притишити, R — розпалити): радіус, витрата олії й швидкість танення тіней
+  flame: {
+    levels: [
+      { id: 'low', radius: 0.65, burn: 0.4, melt: 0.6 }, // тліє
+      { id: 'mid', radius: 1, burn: 1, melt: 1 }, // горить
+      { id: 'high', radius: 1.3, burn: 2, melt: 1.5 }, // палає
+    ],
+    start: 1, // з таким полум'ям починається кожна ніч
+  },
+
   flash: {
     cost: 1, // мед за «Спалах»
     radiusMult: 2, // радіус ×2
@@ -59,9 +69,9 @@ export const BALANCE = {
   },
 
   shadows: {
-    W0: 8, // повзунів у ніч 1
-    kw: 4, // + повзунів за кожну ніч
-    packSize: 3, // повзуни приходять зграями
+    W0: 6, // повзунів у ніч 1 (перша ніч — навчальна)
+    kw: 3, // + повзунів за кожну ніч
+    packSize: 3, // для ?fast: найменша кількість повзунів за ніч
     packSpread: 34, // px, розкид зграї
     v0: 50, // px/с, швидкість у ніч 1
     vGrowth: 0.1, // +10 % швидкості за ніч
@@ -74,8 +84,7 @@ export const BALANCE = {
     touchRadius: 22, // px, дотик тіні до гравця
     knockback: 90, // px, гравець у світлі відштовхує тінь
     knockbackTime: 0.25, // с
-    spawnWindow: 0.7, // частка ночі, протягом якої з'являються зграї
-    spawnJitter: 0.35, // випадковий зсув моменту появи (частка інтервалу)
+    spawnWindow: 0.8, // частка ночі, протягом якої приходять хвилі
     edgeWeights: { left: 0.35, bottom: 0.35, top: 0.15, right: 0.15 }, // левада — ліворуч і внизу
     edgeMargin: 30, // px за межею екрана
     // «органічний» рух: тінь звивається й повзе поштовхами
@@ -87,10 +96,37 @@ export const BALANCE = {
     wispEvery: 0.09, // с між клаптями диму, коли тане
   },
 
+  // Хвилі: випадковий бік, розмір і пауза; за telegraph с до появи на краю загоряються очі
+  waves: {
+    sizeMin: 2,
+    sizeMax: 5,
+    firstSizeMax: 3, // у ніч 1 хвилі менші
+    firstAt: 5, // с від початку ночі до першої хвилі
+    firstAtNight1: 8, // у ніч 1 — пізніше: спершу підказка про полум'я
+    gapRandom: 0.6, // наскільки нерівні паузи між хвилями (0 — рівні)
+    telegraph: 2.5, // с попередження
+    doubleFrom: 3, // з цієї ночі хвиля інколи йде одразу з двох боків
+    doubleChance: 0.25,
+    eyesInset: 36, // px від краю екрана, де світяться очі
+    eyesScale: 1.15, // розмір очей попередження
+  },
+
+  // Нічні події (з ночі 2, по одній, без повторів): лише множники до звичайних чисел
+  events: {
+    fromNight: 2,
+    list: {
+      fog: { radius: 0.8 }, // туман: світло коротше
+      wind: { burn: 1.3, flicker: 3 }, // вітер: олія горить швидше, полум'я сіпається
+      lull: { quiet: 15, burstMult: 2 }, // затишшя: перші quiet с тихо, потім подвійна хвиля
+      moon: { darkness: 0.6, speed: 1.15 }, // повний місяць: світліше, але тіні швидші
+    },
+  },
+
   // Сутінь (GDD 4.3): чекає за краєм світла й кидається, коли воно слабшає
   sutin: {
     fromNight: 3, // з'являється з ночі 3
-    perNight: 1, // + сутіней за кожну ніч, починаючи з fromNight
+    base: 1, // сутіней у ніч fromNight
+    perNight: 0.5, // + сутіней за кожну наступну ніч (округлення вниз): 1, 1, 2
     hp: 1.5,
     speedMult: 0.9, // підкрадається повільніше за повзунів
     waitOffset: 30, // px за краєм світла, де вона чекає
@@ -104,10 +140,12 @@ export const BALANCE = {
     wispEvery: 0.12,
   },
 
+  // Мед: бджоли сплять лише вночі, тож мед беруть уночі. Його мало: у ночі з nights
+  // в одному випадковому вулику з'являється 1 мед (лишається, доки не заберуть)
   honey: {
-    start: 1,
-    perHive: 1, // меду з вулика
-    refillEvery: 2, // вулики наповнюються по черзі, кожен раз на 2 дні (≈1 мед на день)
+    start: 0,
+    perHive: 1,
+    nights: [1, 3, 5],
   },
 
   // Апгрейди на світанку: один за ніч, кожен до maxLevel рівнів
@@ -119,20 +157,20 @@ export const BALANCE = {
     fastFeet: 0.15, // +15 % швидкості
   },
 
-  // Швидкий режим для відео (?fast): день ×dayScale, ніч ×nightScale (день стискається менше,
-  // щоб устигнути й по олію, й на пасіку). Щоб складність не зростала, олія горить у burnScale
-  // раз швидше (а не ÷nightScale), а повзунів у countMult раз менше. Підібрано tools/balance-sim.mjs.
-  fastMode: { dayScale: 0.45, nightScale: 0.28, burnScale: 2.35, countMult: 0.5 },
+  // Швидкий режим для відео (?fast): день ×dayScale, ніч ×nightScale; щоб складність не зростала,
+  // олія горить у burnScale раз швидше, а повзунів у countMult раз менше. Підбирати tools/balance-sim.mjs.
+  fastMode: { dayScale: 0.76, nightScale: 0.5, burnScale: 1.8, countMult: 0.45 }, // ≈3,9 хв
 
-  // Діжки з олією: ближні мало дають і погано відновлюються, дальні — багатші
+  // Діжки з олією: скільки в них лишилось, гравець не бачить — лише пам'ятає.
+  // На світанку в count випадкових діжок додається jugs жбанів (не більше max) — теж непомітно.
   barrels: [
-    // refill — скільки жбанів додається на світанку (не більше max)
-    { id: 'klunia', label: 'Клуня', x: 480, y: 485, jugs: 2, max: 2, refill: 1 },
-    { id: 'komora', label: 'Комора', x: 815, y: 500, jugs: 2, max: 2, refill: 1 },
-    { id: 'well', label: 'Колодязь', x: 305, y: 258, jugs: 3, max: 3, refill: 2 },
-    { id: 'sad', label: 'Садок', x: 945, y: 602, jugs: 3, max: 3, refill: 1 },
-    { id: 'lokh', label: 'Льох', x: 228, y: 606, jugs: 4, max: 4, refill: 2 },
+    { id: 'klunia', label: 'Клуня', x: 480, y: 485, jugs: 3, max: 3 },
+    { id: 'komora', label: 'Комора', x: 815, y: 500, jugs: 3, max: 3 },
+    { id: 'well', label: 'Колодязь', x: 305, y: 258, jugs: 4, max: 4 },
+    { id: 'sad', label: 'Садок', x: 945, y: 602, jugs: 4, max: 4 },
+    { id: 'lokh', label: 'Льох', x: 228, y: 606, jugs: 5, max: 5 },
   ],
+  barrelRefill: { count: [2, 3], jugs: [1, 2] }, // [від, до]
 
   // Розкладка хутора
   map: {
@@ -179,4 +217,4 @@ export const crawlersForNight = (n) => BALANCE.shadows.W0 + BALANCE.shadows.kw *
 export const speedForNight = (n) => BALANCE.shadows.v0 * (1 + BALANCE.shadows.vGrowth * (n - 1));
 export const burnForNight = (n) => BALANCE.lamp.d0 * (1 + BALANCE.lamp.dGrowth * (n - 1));
 export const sutinsForNight = (n) =>
-  n >= BALANCE.sutin.fromNight ? BALANCE.sutin.perNight * (n - BALANCE.sutin.fromNight + 1) : 0;
+  n >= BALANCE.sutin.fromNight ? Math.floor(BALANCE.sutin.base + BALANCE.sutin.perNight * (n - BALANCE.sutin.fromNight)) : 0;

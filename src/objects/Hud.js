@@ -3,6 +3,7 @@ import { BALANCE } from '../config/balance.js';
 import { DEPTH, FONT, HUD, COLORS } from '../config/style.js';
 import { TEXTS } from '../config/texts.js';
 import { drawPanel } from './Ornament.js';
+import { teardrop } from '../art.js';
 
 const W = BALANCE.world.width;
 const TXT = { fontFamily: FONT.ui, color: COLORS.uiText, stroke: '#1b1410', strokeThickness: 3 };
@@ -19,6 +20,9 @@ export default class Hud {
     this.cx = W / 2;
     drawPanel(panels, this.cx - centerW / 2, top, centerW, panelH);
     drawPanel(panels, W - pad - rightW, top, rightW, panelH - 14);
+    // сила полум'я — ліворуч від сердець
+    this.flameX = W - pad - rightW - HUD.gap - HUD.flameW;
+    drawPanel(panels, this.flameX, top, HUD.flameW, panelH);
 
     // олія
     scene.add.image(pad + 22, top + 21, 'jug').setDepth(d + 1).setScale(1.2);
@@ -55,6 +59,21 @@ export default class Hud {
     this.icon = scene.add.graphics().setDepth(d + 1);
     this.progress = scene.add.graphics().setDepth(d + 1);
 
+    // полум'я: назва режиму, три язички (тліє / горить / палає), клавіші
+    const fx = this.flameX;
+    scene.add.text(fx + 14, top + 9, TEXTS.hud.flameTitle, { ...TXT, fontSize: '14px' }).setDepth(d + 1);
+    this.flameName = scene.add
+      .text(fx + HUD.flameW - 14, top + 8, '', { ...TXT, fontSize: '15px', fontStyle: 'bold', color: COLORS.uiAccent })
+      .setOrigin(1, 0)
+      .setDepth(d + 1);
+    this.flamePips = scene.add.graphics().setDepth(d + 1);
+    this.flameKeys = scene.add
+      .text(fx + HUD.flameW - 14, top + 38, TEXTS.hud.flameKeys, { ...TXT, fontSize: '13px', color: '#b9ad94' })
+      .setOrigin(1, 0)
+      .setDepth(d + 1);
+    this.flameShown = null;
+    this.flameBump = 0;
+
     // серця
     this.hearts = [];
     for (let i = 0; i < BALANCE.player.hp; i++) {
@@ -90,11 +109,40 @@ export default class Hud {
       .setAlpha(0.75);
   }
 
-  toast(text, color = COLORS.uiAccent) {
+  toast(text, color = COLORS.uiAccent, ms = 1100) {
     const t = this.toastText;
     this.scene.tweens.killTweensOf(t);
     t.setText(text).setColor(color).setAlpha(1).setY(HUD.toastY);
-    this.scene.tweens.add({ targets: t, alpha: 0, y: HUD.toastY - 16, delay: 1100, duration: 600 });
+    this.scene.tweens.add({ targets: t, alpha: 0, y: HUD.toastY - 16, delay: ms, duration: 600 });
+  }
+
+  // Режим полум'я змінився — язичок коротко підстрибує
+  flamePulse() {
+    this.flameBump = 1;
+  }
+
+  // Три язички полум'я: активний — яскравий і більший, решта — тьмяні обриси
+  drawFlamePips(level, night, t, dt) {
+    const g = this.flamePips;
+    g.clear();
+    this.flameBump = Math.max(0, this.flameBump - dt * 4);
+    const base = HUD.top + 54;
+    const sizes = [0.62, 0.82, 1.05];
+    sizes.forEach((k, i) => {
+      const x = this.flameX + 22 + i * 26;
+      const active = i === level;
+      const lift = active ? 1 + 0.35 * this.flameBump : 1;
+      const breathe = active && night ? 1 + 0.08 * Math.sin(t * 9 + i) : 1;
+      const h = 22 * k * lift * breathe;
+      const w = 7 * k * lift;
+      if (active) {
+        const outer = night ? 0xf29a2e : 0x9a7a4a;
+        g.fillStyle(outer, 1).fillPoints(teardrop(x, base, w, h, 0), true);
+        g.fillStyle(night ? 0xffe08a : 0xcbb48a, 1).fillPoints(teardrop(x, base, w * 0.55, h * 0.6, 0), true);
+      } else {
+        g.lineStyle(1.5, 0x9a7a4a, 0.6).strokePoints(teardrop(x, base, w, h, 0), true);
+      }
+    });
   }
 
   update(st, time) {
@@ -132,7 +180,9 @@ export default class Hud {
     this.phaseText.setText(label);
     const s = Math.ceil(st.timeLeft);
     const timed = st.phase === 'day' || night;
-    this.timerText.setText(timed ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : '');
+    const clock = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    // нічна подія — поруч із таймером
+    this.timerText.setText(timed ? (st.event ? `${clock} · ${TEXTS.events[st.event].name}` : clock) : '');
 
     // сонце або місяць
     const ic = this.icon;
@@ -159,6 +209,16 @@ export default class Hud {
     const by = HUD.top + HUD.panelH - 9;
     pg.fillStyle(0x0d0a08, 0.8).fillRect(bx, by, bw, 3);
     pg.fillStyle(night ? 0x8fa0d8 : 0xf2c14e, 0.9).fillRect(bx, by, bw * st.phaseProgress, 3);
+
+    // полум'я (керується лише вночі; вдень панель приглушена)
+    const lvl = st.flame ?? 1;
+    if (this.flameShown !== lvl) {
+      this.flameShown = lvl;
+      this.flameName.setText(TEXTS.hud.flameLevels[lvl]);
+    }
+    this.drawFlamePips(lvl, night, t, st.dt ?? 0.016);
+    this.flameName.setAlpha(night ? 1 : 0.5);
+    this.flameKeys.setAlpha(night ? 0.9 : 0.4);
 
     // серця
     this.hearts.forEach((h, i) => h.setTexture(i < st.hp ? 'heart' : 'heartEmpty'));

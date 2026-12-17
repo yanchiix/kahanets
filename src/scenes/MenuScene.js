@@ -49,29 +49,35 @@ export default class MenuScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     // правила
-    const px = 600;
-    const py = 290;
-    const pw = 560;
-    const ph = 250;
+    const px = 560;
+    const pw = 640;
+    let py = 250;
     const panel = this.add.graphics();
-    drawPanel(panel, px, py, pw, ph, 0.7);
+    const rulesH = 64 + TEXTS.menu.rules.length * 27;
+    drawPanel(panel, px, py, pw, rulesH, 0.7);
     this.add
-      .text(px + 26, py + 18, TEXTS.menu.rulesTitle, { fontFamily: FONT.title, fontSize: '26px', color: COLORS.uiAccent })
+      .text(px + 26, py + 14, TEXTS.menu.rulesTitle, { fontFamily: FONT.title, fontSize: '24px', color: COLORS.uiAccent })
       .setOrigin(0, 0);
     TEXTS.menu.rules.forEach((line, i) => {
-      this.add.text(px + 30, py + 60 + i * 31, `•  ${line}`, {
-        fontFamily: FONT.ui,
-        fontSize: '17px',
-        color: COLORS.uiText,
-        wordWrap: { width: pw - 60 },
-      });
+      this.add.text(px + 30, py + 52 + i * 27, `•  ${line}`, { fontFamily: FONT.ui, fontSize: '16px', color: COLORS.uiText });
     });
+
+    // керування: клавіша — дія, у два стовпці
+    py += rulesH + 12;
+    const rows = Math.ceil(TEXTS.menu.controls.length / 2);
+    drawPanel(panel, px, py, pw, 52 + rows * 26, 0.7);
     this.add
-      .text(px + pw / 2, py + ph + 26, TEXTS.controls, { fontFamily: FONT.ui, fontSize: '16px', color: '#b9ad94' })
-      .setOrigin(0.5);
+      .text(px + 26, py + 12, TEXTS.menu.controlsTitle, { fontFamily: FONT.title, fontSize: '22px', color: COLORS.uiAccent })
+      .setOrigin(0, 0);
+    TEXTS.menu.controls.forEach(([key, action], i) => {
+      const cx = px + 30 + (i < rows ? 0 : pw / 2 - 6);
+      const cy = py + 48 + (i % rows) * 26;
+      const k = this.add.text(cx, cy, key, { fontFamily: FONT.ui, fontSize: '15px', fontStyle: 'bold', color: COLORS.uiAccent });
+      this.add.text(cx + k.width + 10, cy, `— ${action}`, { fontFamily: FONT.ui, fontSize: '15px', color: COLORS.uiText });
+    });
 
     this.prompt = this.add
-      .text(W / 2, H - 92, TEXTS.menu.startHint, {
+      .text(W / 2, H - 70, TEXTS.menu.startHint, {
         fontFamily: FONT.title,
         fontSize: '28px',
         color: '#f8ecd0',
