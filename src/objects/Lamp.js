@@ -108,6 +108,15 @@ export default class Lamp {
     return this.F - before;
   }
 
+  // «Спалах»: радіус ×radiusMult на duration с
+  flash() {
+    this.flashT = BALANCE.flash.duration;
+  }
+
+  get flashing() {
+    return this.flashT > 0;
+  }
+
   steal(amount) {
     this.F = Math.max(0, this.F - amount);
     if (this.F === 0) this.lit = false;
@@ -117,7 +126,8 @@ export default class Lamp {
     const t = time / 1000;
     this.flashT = Math.max(0, this.flashT - dt);
     this.ignite += ((this.lit ? 1 : 0) - this.ignite) * Math.min(1, dt / L.igniteTime * 2.5);
-    this.smoothR += (this.targetRadius - this.smoothR) * Math.min(1, L.radiusLerp * dt);
+    const lerpK = this.flashT > 0 ? BALANCE.flash.radiusLerp : L.radiusLerp;
+    this.smoothR += (this.targetRadius - this.smoothR) * Math.min(1, lerpK * dt);
 
     // мерехтіння: при малій олії сильніше й нервовіше
     const amp = this.lowOil ? L.flickerLow : L.flickerNormal;

@@ -59,7 +59,7 @@ export default class MenuScene extends Phaser.Scene {
       .text(px + 26, py + 18, TEXTS.menu.rulesTitle, { fontFamily: FONT.title, fontSize: '26px', color: COLORS.uiAccent })
       .setOrigin(0, 0);
     TEXTS.menu.rules.forEach((line, i) => {
-      this.add.text(px + 30, py + 62 + i * 34, `•  ${line}`, {
+      this.add.text(px + 30, py + 60 + i * 31, `•  ${line}`, {
         fontFamily: FONT.ui,
         fontSize: '17px',
         color: COLORS.uiText,

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { makeTextures, CRAWLER_FRAMES } from '../textures.js';
+import { makeTextures, CRAWLER_FRAMES, SUTIN_FRAMES } from '../textures.js';
 
 // Генерує всі текстури й анімації кодом і переходить у меню
 export default class BootScene extends Phaser.Scene {
@@ -14,6 +14,14 @@ export default class BootScene extends Phaser.Scene {
         key: 'crawl',
         frames: Array.from({ length: CRAWLER_FRAMES }, (_, i) => ({ key: `crawler${i}` })),
         frameRate: 9,
+        repeat: -1,
+      });
+    }
+    if (!this.anims.exists('sutinDrift')) {
+      this.anims.create({
+        key: 'sutinDrift',
+        frames: Array.from({ length: SUTIN_FRAMES }, (_, i) => ({ key: `sutin${i}` })),
+        frameRate: 6,
         repeat: -1,
       });
     }

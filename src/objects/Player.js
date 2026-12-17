@@ -19,6 +19,7 @@ export default class Player {
     this.honey = BALANCE.honey.start;
     this.capacity = P.carryCapacity;
     this.speed = P.speed;
+    this.levels = { bigLamp: 0, bigJug: 0, fastFeet: 0 }; // куплені покращення
     this.invuln = 0;
     this.jugIcons = [];
   }

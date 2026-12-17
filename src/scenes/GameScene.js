@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { BALANCE, burnForNight } from '../config/balance.js';
-import { DEPTH, FONT, LIGHT, COLORS } from '../config/style.js';
+import { DEPTH, FONT, LIGHT, COLORS, FLASH } from '../config/style.js';
 import { TEXTS } from '../config/texts.js';
 import { smooth, lerp, lerpColor } from '../art.js';
 import Farm from '../objects/Farm.js';
@@ -13,6 +13,7 @@ import Hud from '../objects/Hud.js';
 const M = BALANCE.map;
 const PH = BALANCE.phases;
 const P = BALANCE.player;
+const UP = BALANCE.upgrades;
 const W = BALANCE.world.width;
 const BANNER_Y = 104; // під HUD, над хатою
 
@@ -20,8 +21,11 @@ const BANNER_Y = 104; // під HUD, над хатою
 function readOptions() {
   const q = new URLSearchParams(window.location.search);
   const n = parseInt(q.get('night'), 10);
+  const fast = q.has('fast');
   return {
-    timeScale: q.has('fast') ? BALANCE.fastMode.timeScale : 1,
+    fast,
+    dayScale: fast ? BALANCE.fastMode.dayScale : 1,
+    nightScale: fast ? BALANCE.fastMode.nightScale : 1,
     startNight: Number.isFinite(n) ? Phaser.Math.Clamp(n, 1, BALANCE.nights) : 1,
   };
 }
@@ -33,21 +37,26 @@ export default class GameScene extends Phaser.Scene {
 
   create() {
     const opts = readOptions();
-    const ts = opts.timeScale;
+    const ds = opts.dayScale;
+    const ns = opts.nightScale;
     this.dur = {
-      day: PH.dayDuration * ts,
-      night: PH.nightDuration * ts,
-      dusk: PH.duskWarning * ts,
-      rampIn: PH.nightRampIn * ts,
-      preDawn: PH.preDawn * ts,
-      dawn: PH.dawnDuration * ts,
+      day: PH.dayDuration * ds,
+      night: PH.nightDuration * ns,
+      dusk: PH.duskWarning * ds,
+      rampIn: PH.nightRampIn * ns,
+      preDawn: PH.preDawn * ns,
+      dawn: PH.dawnDuration * ns,
     };
-    this.burnScale = 1 / ts; // у швидкому режимі олія горить пропорційно швидше
+    // швидкий режим: олія горить швидше, а тіней менше, щоб складність лишалась такою ж
+    this.burnScale = opts.fast ? BALANCE.fastMode.burnScale : 1;
+    this.countMult = opts.fast ? BALANCE.fastMode.countMult : 1;
     this.n = opts.startNight; // номер поточного дня/ночі
     this.over = false;
     this.playTime = 0;
     this.nightsSurvived = opts.startNight - 1;
     this.jugsPoured = 0;
+    this.flashes = 0;
+    this.upgradesBought = 0;
     this.pouring = false;
     this.pourT = 0;
     this.pickCd = 0;
@@ -60,7 +69,20 @@ export default class GameScene extends Phaser.Scene {
     this.lighting = new Lighting(this);
     this.shadows = new Shadows(this, this.lamp, this.player);
     this.hud = new Hud(this);
-    this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,E');
+    this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,E,SPACE,ESC,P');
+    // після паузи чи вікна покращень клавіші могли «залипнути»
+    this.events.on('resume', () => {
+      this.input.keyboard.resetKeys();
+      this.pressed = {};
+    });
+    // Натискання ловимо подіями, а не JustDown: короткий «тап» (keydown і keyup в одному кадрі)
+    // JustDown губить. Прапорці споживаються в update.
+    this.pressed = {};
+    ['E', 'SPACE', 'ESC', 'P'].forEach((k) =>
+      this.input.keyboard.on(`keydown-${k}`, (e) => {
+        if (!e.repeat) this.pressed[k] = true;
+      })
+    );
 
     // відгук на події тіней
     this.events.on('lamp-stolen', (h) => this.floatText(this.lamp.x, this.lamp.y - 40, TEXTS.hud.stolen(h), COLORS.uiDanger));
@@ -69,7 +91,10 @@ export default class GameScene extends Phaser.Scene {
       this.hud.toast(TEXTS.hud.hit, COLORS.uiDanger);
     });
     // шина подій сцени переживає перезапуск — знімаємо свої обробники
-    this.events.once('shutdown', () => this.events.off('lamp-stolen').off('player-hit'));
+    this.events.on('sutin-dash', () => this.hud.toast(TEXTS.hud.sutin, COLORS.uiDanger));
+    this.events.once('shutdown', () =>
+      this.events.off('lamp-stolen').off('player-hit').off('sutin-dash').off('resume')
+    );
     this.pourFx = this.add
       .particles(0, 0, 'spark', {
         lifespan: { min: 300, max: 600 },
@@ -92,7 +117,7 @@ export default class GameScene extends Phaser.Scene {
   startDay() {
     this.phase = 'day';
     this.t = 0;
-    if (this.dayStarted) this.farm.refill(); // світанок поповнює діжки й вулики
+    if (this.dayStarted) this.farm.refill(this.n); // світанок поповнює діжки й вулики
     this.dayStarted = true;
     this.showBanner(TEXTS.day(this.n), TEXTS.daySub);
   }
@@ -101,7 +126,7 @@ export default class GameScene extends Phaser.Scene {
     this.phase = 'night';
     this.t = 0;
     this.lamp.startNight();
-    this.shadows.startNight(this.n, this.dur.night);
+    this.shadows.startNight(this.n, this.dur.night, this.countMult);
     const [title, ...rest] = TEXTS.nights[this.n - 1].split('. ');
     this.showBanner(title, rest.join('. '));
   }
@@ -119,9 +144,78 @@ export default class GameScene extends Phaser.Scene {
     this.showBanner(TEXTS.dawn, '');
   }
 
+  // Кінець світанку: якщо є мед — вікно покращень (гра на паузі), інакше одразу новий день
   endDawn() {
+    const left = this.upgradeOptions().some((o) => o.level < UP.maxLevel);
+    const canBuy = left && this.player.honey >= UP.cost;
+    if (canBuy) {
+      this.phase = 'upgrade';
+      this.tweens.killTweensOf([this.bannerTitle, this.bannerSub, this.bannerBack]);
+      [this.bannerTitle, this.bannerSub, this.bannerBack].forEach((o) => o.setAlpha(0));
+      this.scene.launch('Upgrade', { honey: this.player.honey, options: this.upgradeOptions() });
+      this.scene.pause();
+      return;
+    }
+    if (left) this.hud.toast(TEXTS.hints.noUpgradeHoney); // усе куплено — мовчки далі
+    this.finishDawn(null);
+  }
+
+  upgradeOptions() {
+    return ['bigLamp', 'bigJug', 'fastFeet'].map((key) => ({ key, level: this.player.levels[key] }));
+  }
+
+  // Викликає сцена покращень: key — обране покращення або null (зберегти мед)
+  finishDawn(key) {
+    if (key && this.player.honey >= UP.cost && this.player.levels[key] < UP.maxLevel) {
+      const p = this.player;
+      p.honey -= UP.cost;
+      p.levels[key] += 1;
+      this.upgradesBought += 1;
+      if (key === 'bigLamp') this.lamp.Rmax = BALANCE.lamp.Rmax + UP.bigLamp * p.levels.bigLamp;
+      if (key === 'bigJug') p.capacity = P.carryCapacity + UP.bigJug * p.levels.bigJug;
+      if (key === 'fastFeet') p.speed = P.speed * (1 + UP.fastFeet * p.levels.fastFeet);
+    }
     this.n += 1;
     this.startDay();
+  }
+
+  // «Спалах» (GDD 5.2): 1 мед — радіус ×2 на 1,5 с і знищення всіх тіней у ньому
+  tryFlash() {
+    const H = TEXTS.hints;
+    const F = BALANCE.flash;
+    if (this.phase !== 'night') return this.hud.toast(H.flashDay);
+    if (this.player.honey < F.cost) return this.hud.toast(H.noHoney, COLORS.uiDanger);
+    if (!this.lamp.lit) return this.hud.toast(H.flashNoLight, COLORS.uiDanger);
+    this.player.honey -= F.cost;
+    this.flashes += 1;
+    const R = this.lamp.baseRadius * F.radiusMult;
+    this.lamp.flash();
+    this.shadows.flashKill(R);
+    this.flashFx(R);
+    return null;
+  }
+
+  flashFx(R) {
+    const [r, g, b] = FLASH.screenFlash;
+    this.cameras.main.flash(FLASH.screenFlashMs, r, g, b);
+    // хвиля світла, що розходиться від каганця
+    const ring = this.add.graphics().setDepth(DEPTH.fx).setBlendMode('ADD');
+    const wave = { k: 0 };
+    this.tweens.add({
+      targets: wave,
+      k: 1,
+      duration: 650,
+      ease: 'Cubic.out',
+      onUpdate: () => {
+        ring.clear();
+        ring.lineStyle(10 * (1 - wave.k) + 2, FLASH.ringColor, 0.8 * (1 - wave.k));
+        ring.strokeCircle(this.lamp.x, this.lamp.y, R * wave.k);
+        ring.fillStyle(FLASH.color, 0.18 * (1 - wave.k)).fillCircle(this.lamp.x, this.lamp.y, R * wave.k);
+      },
+      onComplete: () => ring.destroy(),
+    });
+    this.pourFx.explode(28, this.lamp.fx, this.lamp.fy - 8);
+    this.hud.toast(TEXTS.hud.flash);
   }
 
   endGame(win, reason) {
@@ -135,6 +229,7 @@ export default class GameScene extends Phaser.Scene {
       melted: this.shadows.stats.melted,
       poured: this.jugsPoured,
       stolen: this.shadows.stats.stolen,
+      flashes: this.flashes,
       time: this.playTime,
     };
     // перемога — повільний світлий світанок, поразка — темрява поглинає
@@ -189,6 +284,13 @@ export default class GameScene extends Phaser.Scene {
     return { level: 0, grade: LIGHT.gradeDay };
   }
 
+  // Чи натиснули клавішу з минулого кадру (і скинути прапорець)
+  consume(key) {
+    const was = !!this.pressed[key];
+    this.pressed[key] = false;
+    return was;
+  }
+
   // ---------- взаємодія: жбани й підлив ----------
 
   interact(dt) {
@@ -197,7 +299,7 @@ export default class GameScene extends Phaser.Scene {
     const H = TEXTS.hints;
     const feetY = p.y + 12;
     const E = this.keys.E;
-    const pressed = Phaser.Input.Keyboard.JustDown(E);
+    const pressed = this.consume('E');
     this.pickCd -= dt;
     let hint = null;
 
@@ -235,6 +337,16 @@ export default class GameScene extends Phaser.Scene {
           }
         }
       } else if (lamp.F < lamp.Fmax - 0.5) hint = H.needJugs;
+    } else if (this.farm.nearestHive(p.x, feetY, P.interactRadius + 14)) {
+      const h = this.farm.nearestHive(p.x, feetY, P.interactRadius + 14);
+      if (!h.has) hint = H.hiveEmpty;
+      else {
+        hint = H.honey;
+        if (pressed && this.farm.takeHoney(h)) {
+          p.honey += BALANCE.honey.perHive;
+          this.floatText(h.x, h.y - 50, H.honeyGot, COLORS.uiAccent);
+        }
+      }
     } else {
       const b = this.farm.nearestBarrel(p.x, feetY, P.interactRadius + 6);
       if (b) {
@@ -312,8 +424,16 @@ export default class GameScene extends Phaser.Scene {
     if (!this.over) {
       this.t += dt;
       this.playTime += dt;
+      // P — запасна клавіша паузи: у повноекранному режимі Esc забирає браузер
+      const pause = this.consume('ESC') | this.consume('P'); // обидва прапорці скидаються
+      if (pause) {
+        this.scene.launch('Pause');
+        this.scene.pause();
+        return;
+      }
       this.player.update(dt, this.keys);
       hint = this.interact(dt);
+      if (this.consume('SPACE')) this.tryFlash();
 
       if (this.phase === 'day' && this.t >= this.dur.day) this.startNight();
       else if (this.phase === 'night') {
@@ -339,6 +459,7 @@ export default class GameScene extends Phaser.Scene {
         lowOil: this.lamp.lowOil,
         jugs: this.player.jugs,
         capacity: this.player.capacity,
+        honey: this.player.honey,
         hp: this.player.hp,
         phase: this.phase,
         n: this.n,

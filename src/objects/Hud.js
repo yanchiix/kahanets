@@ -37,6 +37,12 @@ export default class Hud {
     this.jugsX = pad + 92;
     this.jugsY = top + 47;
 
+    // мед (для «Спалаху» й покращень)
+    this.honeyIcon = scene.add.image(pad + leftW - 62, top + 46, 'honey').setDepth(d + 1).setScale(1.1);
+    this.honeyText = scene.add
+      .text(pad + leftW - 50, top + 37, '', { ...TXT, fontSize: '15px', fontStyle: 'bold', color: COLORS.uiAccent })
+      .setDepth(d + 1);
+
     // фаза й таймер
     this.phaseText = scene.add
       .text(this.cx + 10, top + 10, '', { ...TXT, fontFamily: FONT.title, fontSize: '22px' })
@@ -116,13 +122,17 @@ export default class Hud {
       img.setAlpha(i < st.jugs ? 1 : 0.22);
     });
 
+    this.honeyText.setText(`×${st.honey}`);
+    this.honeyIcon.setAlpha(st.honey > 0 ? 1 : 0.35);
+
     // фаза
     const night = st.phase === 'night';
     const label =
       st.phase === 'day' ? TEXTS.hud.day(st.n) : night ? TEXTS.hud.night(st.n, BALANCE.nights) : TEXTS.hud.dawn;
     this.phaseText.setText(label);
     const s = Math.ceil(st.timeLeft);
-    this.timerText.setText(st.phase === 'dawn' ? '' : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
+    const timed = st.phase === 'day' || night;
+    this.timerText.setText(timed ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : '');
 
     // сонце або місяць
     const ic = this.icon;

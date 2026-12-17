@@ -102,6 +102,21 @@ export const LIGHT = {
   emberEvery: 220, // мс між іскрами
 };
 
+// Сутінь і «Спалах»
+export const SUTIN_ART = {
+  core: 0x150d24,
+  rim: 0x34265c,
+  haze: 0x5a4a8a,
+  eyeGlow: 0x8fd6ff,
+  eye: 0xdff4ff,
+};
+export const FLASH = {
+  color: 0xfff1c4,
+  ringColor: 0xffe08a,
+  screenFlash: [255, 236, 190], // rgb спалаху камери
+  screenFlashMs: 220,
+};
+
 // Розкладка HUD
 export const HUD = {
   top: 10,

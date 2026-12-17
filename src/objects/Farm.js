@@ -762,17 +762,19 @@ export default class Farm {
   }
 
   // Світанок: ближні діжки відновлюються частково, дальні — більше
-  refill() {
+  // Вулики з медом наповнюються по черзі: кожен — раз на honey.refillEvery днів
+  refill(day) {
     this.barrels.forEach((b) => {
       b.jugs = Math.min(b.max, b.jugs + b.refill);
       this.refreshBarrel(b);
     });
-    this.hives.forEach((h) => {
-      if (h.honey) {
+    this.hives
+      .filter((h) => h.honey)
+      .forEach((h, i) => {
+        if ((day + i) % BALANCE.honey.refillEvery !== 0) return;
         h.has = true;
         h.icon.setVisible(true);
-      }
-    });
+      });
   }
 
   // Бджоли кружляють над вуликами вдень

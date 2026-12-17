@@ -1,5 +1,5 @@
 // Усі текстури малюються кодом (правило проєкту: без зовнішніх спрайтів).
-import { COLORS } from './config/style.js';
+import { COLORS, SUTIN_ART } from './config/style.js';
 import { makeRng, wobble, ink, inkRect, inkEllipse, inkLine, groundShadow } from './art.js';
 
 // Лист (видовжена форма) — використовується і в текстурах, і в орнаменті
@@ -89,14 +89,8 @@ export function makeTextures(scene) {
   // хвости диму хвилюються, лапи-щупальця перебирають, очі тліють.
   makeCrawlerFrames(g);
 
-  // Сутінь: висока, видовжена, з жовтими очима
-  g.fillStyle(COLORS.sutinRim, 0.9).fillEllipse(24, 24, 46, 30);
-  g.fillStyle(COLORS.sutin, 1).fillEllipse(24, 24, 40, 24);
-  g.fillStyle(COLORS.sutin, 1).fillTriangle(4, 24, 14, 12, 14, 36);
-  g.fillStyle(0xffe14a).fillEllipse(37, 18, 6, 4).fillEllipse(37, 30, 6, 4);
-  g.fillStyle(0x000000).fillCircle(38, 18, 1).fillCircle(38, 30, 1);
-  g.generateTexture('sutin', 48, 48);
-  g.clear();
+  // Сутінь: висока згорблена постать у рваному савані (кадри анімації)
+  makeSutinFrames(g);
 
   // Діжка збоку (пузата, з обручами); порожня — темна всередині
   const barrel = (key, full) => {
@@ -187,6 +181,9 @@ export function makeTextures(scene) {
 }
 
 export const CRAWLER_FRAMES = 6;
+export const SUTIN_FRAMES = 6;
+const SW = 64;
+const SH = 88;
 const CW = 76;
 const CH = 60;
 
@@ -204,7 +201,8 @@ function smokeStroke(g, x0, y0, angle, len, r0, phase, amp, color, alpha) {
 
 // Вигнуте щупальце (квадратична крива), що тоншає від r0 до r1
 function tendril(g, x0, y0, x1, y1, x2, y2, r0, r1, color, alpha) {
-  const steps = 14;
+  const len = Math.hypot(x1 - x0, y1 - y0) + Math.hypot(x2 - x1, y2 - y1);
+  const steps = Math.max(14, Math.ceil(len / 1.2)); // кола щільно, щоб не було «намиста»
   g.fillStyle(color, alpha);
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
@@ -277,6 +275,99 @@ function makeCrawlerFrames(g) {
       g.fillStyle(0x1a0d0d, 1).fillRect(ex + 0.1, ey - 1.4 * blink, 0.9, 2.8 * blink);
     });
     g.generateTexture(`crawler${f}`, CW, CH);
+    g.clear();
+  }
+}
+
+// Сутінь дивиться на глядача: каптур, згорблені плечі, саван розсипається донизу рваними пасмами,
+// довгі руки звисають мало не до землі, очі — холодні щілини.
+function makeSutinFrames(g) {
+  const A = SUTIN_ART;
+  const cx = SW / 2;
+  for (let f = 0; f < SUTIN_FRAMES; f++) {
+    const ph = (f / SUTIN_FRAMES) * Math.PI * 2;
+    const jitter = makeRng(300 + f);
+    const sway = Math.sin(ph) * 1.6;
+
+    // пасма диму від подолу
+    for (let i = 0; i < 5; i++) {
+      const x0 = cx - 12 + i * 6 + sway;
+      smokeStroke(g, x0, 66, Math.PI / 2 + (i - 2) * 0.12, 16 + (i % 2) * 5, 4.5, ph + i * 1.3, 3, A.rim, 0.55);
+    }
+
+    // силует: каптур → згорблені плечі → саван, що ширшає донизу й закінчується рваним подолом
+    const pts = [];
+    const top = 10;
+    pts.push({ x: cx - 2 + sway * 0.5, y: top });
+    pts.push({ x: cx + 9 + sway * 0.6, y: top + 5 });
+    pts.push({ x: cx + 12 + sway * 0.5, y: top + 16 });
+    pts.push({ x: cx + 17 + sway * 0.4, y: top + 22 }); // плече
+    pts.push({ x: cx + 18 + sway * 0.3, y: top + 38 });
+    pts.push({ x: cx + 20 + sway * 0.2, y: top + 54 });
+    // рваний поділ: зубці, що коливаються
+    const hemY = top + 58;
+    const hemRng = makeRng(77); // форма пасом однакова, рухаються лише кінчики
+    for (let i = 0; i <= 12; i++) {
+      const x = cx + 20 - i * (40 / 12) + sway * 0.2 + hemRng.range(-1.2, 1.2);
+      const tip = i % 2 === 0;
+      const deep = tip ? hemRng.range(5, 12) + 2.5 * Math.sin(ph * 2 + i * 1.7) : hemRng.range(0, 3);
+      pts.push({ x: x + (tip ? Math.sin(ph + i) * 1.2 : 0), y: hemY + deep });
+    }
+    pts.push({ x: cx - 18 + sway * 0.3, y: top + 38 });
+    pts.push({ x: cx - 16 + sway * 0.4, y: top + 22 });
+    pts.push({ x: cx - 11 + sway * 0.5, y: top + 15 });
+    pts.push({ x: cx - 9 + sway * 0.6, y: top + 4 });
+    const body = wobble(pts, jitter, 0.8, 5);
+    // серпанок і напівпрозорий край
+    g.fillStyle(A.haze, 0.18).fillPoints(
+      body.map((p) => ({ x: cx + (p.x - cx) * 1.28, y: top + 30 + (p.y - top - 30) * 1.12 })),
+      true
+    );
+    g.fillStyle(A.rim, 0.75).fillPoints(
+      body.map((p) => ({ x: cx + (p.x - cx) * 1.1, y: top + 30 + (p.y - top - 30) * 1.05 })),
+      true
+    );
+    g.fillStyle(A.core, 1).fillPoints(body, true);
+    g.lineStyle(1.1, 0x07050b, 0.7).strokePoints(body, true, true);
+
+    // складки савану
+    g.lineStyle(1, A.rim, 0.55);
+    g.lineBetween(cx - 6 + sway * 0.3, top + 28, cx - 9, top + 58);
+    g.lineBetween(cx + 5 + sway * 0.3, top + 30, cx + 8, top + 58);
+
+    // руки: від плечей звисають, тонкі пальці гойдаються
+    [-1, 1].forEach((side) => {
+      const swing = Math.sin(ph + (side > 0 ? 0 : Math.PI)) * 3;
+      const sx = cx + side * 15 + sway * 0.4;
+      const sy = top + 23;
+      const ex = cx + side * 29 + swing * 0.4;
+      const hx = cx + side * 27 + swing;
+      const hy = top + 66;
+      // рука з ледь світлішим краєм, щоб читалась на тлі савану
+      tendril(g, sx, sy, ex, top + 42, hx, hy, 3.4, 2, A.rim, 0.9);
+      tendril(g, sx, sy, ex, top + 42, hx, hy, 2.4, 1.3, A.core, 1);
+      for (let k = -1; k <= 1; k++) {
+        tendril(g, hx, hy, hx + side + k * 2, hy + 5, hx + k * 3 + swing * 0.3, hy + 11, 1.1, 0.3, A.core, 1);
+      }
+    });
+
+    // обличчя в тіні каптура та очі-щілини
+    g.fillStyle(0x05030a, 1).fillEllipse(cx + 1 + sway * 0.6, top + 12, 13, 10);
+    const blink = f === 4 ? 0.3 : 1;
+    [-1, 1].forEach((side) => {
+      const ex = cx + 1 + side * 3.4 + sway * 0.6;
+      const ey = top + 12;
+      g.fillStyle(A.eyeGlow, 0.3).fillCircle(ex, ey, 3.6);
+      g.fillStyle(A.eye, 1).fillPoints(
+        [
+          { x: ex - 2.4 * side, y: ey - 0.9 * blink },
+          { x: ex + 2.4 * side, y: ey + 0.6 * blink },
+          { x: ex - 1.6 * side, y: ey + 1 * blink },
+        ],
+        true
+      );
+    });
+    g.generateTexture(`sutin${f}`, SW, SH);
     g.clear();
   }
 }
