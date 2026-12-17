@@ -1,0 +1,157 @@
+// Усі ігрові числа «Каганця» зібрані тут (GDD, розділ 6.3).
+// Змінюйте значення тут, а не в коді сцен чи об'єктів.
+
+export const BALANCE = {
+  world: { width: 1280, height: 720 },
+
+  // Перемога: пережити стільки ночей
+  nights: 5,
+
+  phases: {
+    dayDuration: 60, // с, тривалість дня
+    nightDuration: 60, // с, тривалість ночі
+    duskWarning: 12, // с до кінця дня, коли починає сутеніти
+    duskAlpha: 0.45, // наскільки темно в сутінках (частка від nightAlpha)
+    nightAlpha: 0.9, // непрозорість темряви вночі
+    darknessLerp: 2.5, // швидкість зміни освітлення
+    bannerTime: 3, // с, скільки висить банер «Ніч N»
+  },
+
+  player: {
+    speed: 170, // px/с
+    hp: 3, // серця
+    invulnTime: 1.2, // с невразливості після удару
+    carryCapacity: 3, // жбанів у руках
+    pickupInterval: 0.3, // с між підбором жбанів при утриманні E
+    interactRadius: 48, // px, відстань для взаємодії
+    bodyRadius: 12, // px, коло зіткнень
+    aura: 56, // px, ледь помітне світло навколо гравця (не захищає)
+    auraAlpha: 0.35,
+  },
+
+  lamp: {
+    Fmax: 100, // максимальний рівень олії
+    startOil: 50, // олії на початку гри
+    J: 15, // олії в одному жбані
+    pourInterval: 0.5, // с на один жбан під час підливу
+    Rmin: 60, // px, радіус при майже порожньому каганці
+    Rmax: 260, // px, радіус при повному каганці
+    d0: 1.2, // витрата олії за секунду в ніч 1
+    dGrowth: 0.15, // +15 % витрати за кожну наступну ніч
+    Tg: 5, // с без світла до поразки
+    lowOil: 0.25, // частка олії, нижче якої — тривога
+    radiusLerp: 4, // плавність зміни радіуса
+    flickerLow: 0.06, // амплітуда мерехтіння при малій олії
+    flickerNormal: 0.015,
+    bodyRadius: 18, // px, коло зіткнень каганця
+    reachRadius: 22, // px, тінь «торкнулась» каганця
+  },
+
+  flash: {
+    cost: 1, // мед за «Спалах»
+    radiusMult: 2, // радіус ×2
+    duration: 1.5, // с
+  },
+
+  shadows: {
+    W0: 8, // повзунів у ніч 1
+    kw: 4, // + повзунів за кожну ніч
+    packSize: 3, // повзуни приходять зграями
+    packSpread: 34, // px, розкид зграї
+    v0: 50, // px/с, швидкість у ніч 1
+    vGrowth: 0.1, // +10 % швидкості за ніч
+    tau: 0.45, // здоров'я тіні, що тане за секунду у світлі
+    hp: 1,
+    h: 8, // олії забирає тінь, що торкнулась каганця
+    aggroRadius: 170, // px, тінь кидається на гравця поза світлом
+    touchRadius: 22, // px, дотик тіні до гравця
+    knockback: 80, // px, гравець у світлі відштовхує тінь
+    spawnWindow: 0.7, // частка ночі, протягом якої з'являються зграї
+    spawnJitter: 0.35, // випадковий зсув моменту появи (частка інтервалу)
+    edgeWeights: { left: 0.35, bottom: 0.35, top: 0.15, right: 0.15 }, // левада — ліворуч і внизу
+    edgeMargin: 24, // px за межею екрана
+  },
+
+  sutin: {
+    fromNight: 3, // з'являється з ночі 3
+    perNight: 1, // + сутіней за кожну ніч, починаючи з fromNight
+    hp: 1.5,
+    speedMult: 1.1,
+    waitOffset: 26, // px за краєм світла, де вона чекає
+    orbitSpeed: 0.25, // рад/с, повільно кружляє
+    shrinkTrigger: 30, // px: світло зменшилось на стільки — кидок
+    dashMult: 3, // швидкість кидка
+    spawnFrom: 0.15, // частка ночі
+    spawnTo: 0.55,
+  },
+
+  honey: {
+    start: 1,
+    perHive: 1, // меду з вулика за день
+  },
+
+  upgrades: {
+    cost: 1, // меду за апгрейд
+    bigLamp: 40, // +px до Rmax
+    bigJug: 1, // +жбан до ємності
+    fastFeet: 0.15, // +15 % швидкості
+  },
+
+  // Швидкий режим для відео: ?fast у URL
+  fastMode: { timeScale: 0.35 },
+
+  // Діжки з олією: ближні мало дають і погано відновлюються, дальні — багатші
+  barrels: [
+    { id: 'klunia', label: 'Клуня', x: 480, y: 485, jugs: 2, max: 2, refill: 1 },
+    { id: 'komora', label: 'Комора', x: 815, y: 500, jugs: 2, max: 2, refill: 1 },
+    { id: 'well', label: 'Колодязь', x: 305, y: 258, jugs: 3, max: 3, refill: 2 },
+    { id: 'sad', label: 'Садок', x: 945, y: 602, jugs: 3, max: 3, refill: 2 },
+    { id: 'lokh', label: 'Льох', x: 228, y: 606, jugs: 4, max: 4, refill: 4 },
+  ],
+
+  // Розкладка хутора
+  map: {
+    lamp: { x: 640, y: 400 },
+    playerStart: { x: 640, y: 470 },
+    yardRadius: 150,
+    hud: 64, // px зверху під HUD
+    buildings: [
+      { id: 'hata', label: 'Хата', kind: 'hata', x: 640, y: 250, w: 210, h: 110 },
+      { id: 'klunia', label: 'Клуня', kind: 'barn', x: 390, y: 430, w: 130, h: 160 },
+      { id: 'komora', label: 'Комора', kind: 'shed', x: 890, y: 420, w: 110, h: 110 },
+      { id: 'lokh', label: 'Льох', kind: 'cellar', x: 150, y: 600, w: 92, h: 62 },
+    ],
+    oven: { x: 790, y: 300, r: 22 },
+    well: { x: 250, y: 215, r: 26 },
+    trees: [
+      { x: 1010, y: 560 },
+      { x: 1080, y: 605 },
+      { x: 1005, y: 650 },
+      { x: 1150, y: 640 },
+      { x: 1135, y: 545 },
+    ],
+    treeR: 30,
+    treeTrunk: 12,
+    orchardLabel: { x: 1075, y: 462 },
+    apiary: { x: 1160, y: 84 },
+    hives: [
+      { x: 1110, y: 150, honey: true },
+      { x: 1200, y: 135, honey: true },
+      { x: 1165, y: 215, honey: false },
+    ],
+    fence: { leftX: 58, bottomY: 668, topY: 74 },
+    sunflowers: [
+      { x: 520, y: 330 },
+      { x: 548, y: 342 },
+      { x: 735, y: 338 },
+      { x: 762, y: 326 },
+    ],
+  },
+};
+
+// Похідні формули з GDD (розділ 6.2)
+export const crawlersForNight = (n) => BALANCE.shadows.W0 + BALANCE.shadows.kw * (n - 1);
+export const speedForNight = (n) => BALANCE.shadows.v0 * (1 + BALANCE.shadows.vGrowth * (n - 1));
+export const burnForNight = (n) => BALANCE.lamp.d0 * (1 + BALANCE.lamp.dGrowth * (n - 1));
+export const sutinsForNight = (n) =>
+  n >= BALANCE.sutin.fromNight ? BALANCE.sutin.perNight * (n - BALANCE.sutin.fromNight + 1) : 0;

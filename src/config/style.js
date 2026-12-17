@@ -1,0 +1,94 @@
+// Палітра, шари й шрифти (не ігровий баланс, а вигляд).
+// Тепла приглушена осіння палітра, чорнильні контури.
+
+export const COLORS = {
+  ink: 0x3b2a1a,
+
+  grass: 0x8a9b4f,
+  grassDark: 0x7a8b44,
+  grassLight: 0x9cab5c,
+  grassTuft: 0x66773a,
+  levada: 0x7b8c45,
+
+  path: 0xcaa26a,
+  pathEdge: 0xa9824f,
+  pathSpeck: 0xb48e5a,
+
+  straw: 0xe2b85a,
+  strawDark: 0xb98a35,
+  strawLight: 0xf2d27e,
+
+  wall: 0xf4ead4,
+  wallShade: 0xe0d2b4,
+  window: 0x4f8fb3,
+  windowDark: 0x2f6489,
+
+  wood: 0x8a5a33,
+  woodDark: 0x5e3b20,
+  woodLight: 0xa8723f,
+
+  stone: 0xb3ada0,
+  stoneDark: 0x8a857a,
+  water: 0x3e6f8e,
+
+  leaf: 0x9aa43f,
+  leafDark: 0x737f2f,
+  leafLight: 0xbdbb55,
+  apple: 0xc8382c,
+
+  clay: 0xb5653a,
+  clayDark: 0x8a4526,
+  honey: 0xf2b632,
+  hive: 0xe3ad48,
+  hiveDark: 0xb07d28,
+  red: 0xc23a2b,
+  berry: 0xc8402f,
+  autumn: 0xd9873a,
+  skin: 0xe9bf94,
+
+  night: 0x0a1030,
+  flame: 0xffb347,
+  flameCore: 0xfff1b8,
+  lightEdge: 0xffd27a,
+  danger: 0xff3b2f,
+  shadow: 0x120a1e,
+  shadowRim: 0x2a1840,
+  sutin: 0x1d1236,
+  sutinRim: 0x3a2a6a,
+  ui: 0x1b1410,
+  uiText: '#f6ead2',
+  uiAccent: '#f2b632',
+  uiDanger: '#ff6a5c',
+};
+
+// Світові об'єкти (будівлі, дерева, гравець) сортуються за y у діапазоні objects..objects+7.2
+export const DEPTH = {
+  ground: 0,
+  decor: 5,
+  objects: 10,
+  labels: 19,
+  glow: 30,
+  darkness: 40,
+  lightRing: 45,
+  shadows: 50,
+  flame: 55,
+  fx: 60,
+  hud: 100,
+  overlay: 200,
+};
+
+export const FONT = {
+  title: 'Georgia, "Times New Roman", serif',
+  ui: '"Trebuchet MS", "Segoe UI", Arial, sans-serif',
+};
+
+// Єдиний стиль підписів локацій
+export const LABEL_STYLE = {
+  fontFamily: '"Trebuchet MS", "Segoe UI", Arial, sans-serif',
+  fontSize: '19px',
+  fontStyle: 'bold',
+  color: '#f8ecd0',
+  stroke: '#3b2a1a',
+  strokeThickness: 3,
+  shadow: { offsetX: 1, offsetY: 1, color: '#2b1d10', blur: 2, fill: true, stroke: true },
+};
