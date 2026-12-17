@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
-import { makeTextures } from '../textures.js';
+import { makeTextures, CRAWLER_FRAMES } from '../textures.js';
 
-// Генерує всі текстури кодом і переходить далі
+// Генерує всі текстури й анімації кодом і переходить у меню
 export default class BootScene extends Phaser.Scene {
   constructor() {
     super('Boot');
@@ -9,6 +9,16 @@ export default class BootScene extends Phaser.Scene {
 
   create() {
     makeTextures(this);
-    this.scene.start('Game');
+    if (!this.anims.exists('crawl')) {
+      this.anims.create({
+        key: 'crawl',
+        frames: Array.from({ length: CRAWLER_FRAMES }, (_, i) => ({ key: `crawler${i}` })),
+        frameRate: 9,
+        repeat: -1,
+      });
+    }
+    // ?play — одразу в гру (для тестів і відео)
+    const skipMenu = new URLSearchParams(window.location.search).has('play');
+    this.scene.start(skipMenu ? 'Game' : 'Menu');
   }
 }

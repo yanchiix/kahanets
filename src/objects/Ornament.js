@@ -1,6 +1,7 @@
 // Орнамент у дусі петриківського розпису: стебло, листя, ягоди калини, кучерики.
 import { COLORS } from '../config/style.js';
 import { leafPoints } from '../textures.js';
+import { ink, inkRect, inkEllipse, wobble, groundShadow } from '../art.js';
 
 const GREEN = 0x3d7a3a;
 const GREEN_LIGHT = 0x6aa84f;
@@ -58,4 +59,32 @@ export function drawPanel(g, x, y, w, h, alpha = 0.82) {
   g.fillStyle(COLORS.ui, alpha).fillRoundedRect(x, y, w, h, 10);
   g.lineStyle(2, 0xa8762a, 0.9).strokeRoundedRect(x, y, w, h, 10);
   g.lineStyle(1, RED, 0.8).strokeRoundedRect(x + 4, y + 4, w - 8, h - 8, 8);
+}
+
+// Каганець на пеньку для меню й кінцевих екранів (локальні координати навколо 0,0; масштабується через setScale)
+export function drawLampIcon(g, rng) {
+  groundShadow(g, 3, 14, 24, 6, 0.3);
+  inkRect(g, rng, -18, -6, 36, 20, COLORS.wood, { width: 2.4, amp: 0.5 });
+  g.lineStyle(1.2, COLORS.woodDark, 0.8).lineBetween(-8, -2, -9, 12).lineBetween(7, -3, 8, 12);
+  inkEllipse(g, rng, 0, -6, 18, 6, COLORS.woodLight, { width: 2.2, amp: 0.3 });
+  g.lineStyle(3, COLORS.ink).strokeCircle(-15, -13, 4.5);
+  g.lineStyle(1.6, COLORS.clayDark).strokeCircle(-15, -13, 4.5);
+  const bowl = [
+    { x: -14, y: -18 },
+    { x: 9, y: -18 },
+    { x: 13, y: -16 },
+    { x: 23, y: -23 },
+    { x: 24, y: -19 },
+    { x: 14, y: -9 },
+    { x: 7, y: -6 },
+    { x: -9, y: -6 },
+    { x: -14, y: -11 },
+  ];
+  ink(g, wobble(bowl, rng, 0.25, 5), COLORS.clay, { width: 2.2 });
+  inkEllipse(g, rng, -2, -18, 12, 3.4, 0x6a3a1c, { width: 1.6, amp: 0.15 });
+  g.fillStyle(COLORS.red).fillRect(-12, -14, 22, 2.2);
+  g.fillStyle(COLORS.wall);
+  for (let i = 0; i < 5; i++) g.fillCircle(-10 + i * 4.5, -10, 1.1);
+  g.lineStyle(1.8, 0x3a2414).lineBetween(23, -22, 24, -26);
+  return { x: 24, y: -27 }; // кінчик ґнота
 }

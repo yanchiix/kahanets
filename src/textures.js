@@ -85,23 +85,9 @@ export function makeTextures(scene) {
   g.generateTexture('player', 36, 48);
   g.clear();
 
-  // Повзун: клапоть темряви з червоними очима (дивиться праворуч)
-  const blob = [
-    [20, 20, 13],
-    [13, 15, 8],
-    [13, 26, 8],
-    [27, 18, 8],
-    [27, 23, 7],
-    [8, 20, 6],
-  ];
-  g.fillStyle(COLORS.shadowRim, 0.9);
-  blob.forEach(([x, y, r]) => g.fillCircle(x, y, r + 2));
-  g.fillStyle(COLORS.shadow, 1);
-  blob.forEach(([x, y, r]) => g.fillCircle(x, y, r));
-  g.fillStyle(0xff5a3c).fillCircle(29, 16, 2.6).fillCircle(29, 24, 2.6);
-  g.fillStyle(0xffd0c0).fillCircle(29.6, 16, 1).fillCircle(29.6, 24, 1);
-  g.generateTexture('crawler', 40, 40);
-  g.clear();
+  // Повзун: живий клапоть темряви (дивиться праворуч). Кадри анімації: тіло «дихає»,
+  // хвости диму хвилюються, лапи-щупальця перебирають, очі тліють.
+  makeCrawlerFrames(g);
 
   // Сутінь: висока, видовжена, з жовтими очима
   g.fillStyle(COLORS.sutinRim, 0.9).fillEllipse(24, 24, 46, 30);
@@ -189,9 +175,108 @@ export function makeTextures(scene) {
   g.fillStyle(0xffffff).fillCircle(4, 4, 4);
   g.generateTexture('spark', 8, 8);
   g.clear();
-  g.fillStyle(COLORS.shadowRim).fillCircle(5, 5, 5);
-  g.generateTexture('wisp', 10, 10);
-  g.clear();
 
   g.destroy();
+
+  // клапоть диму від тіні — м'який, без чіткого краю
+  radial(scene, 'wisp', 32, [
+    [0, 'rgba(58,44,84,0.85)'],
+    [0.5, 'rgba(40,30,62,0.5)'],
+    [1, 'rgba(24,18,36,0)'],
+  ]);
+}
+
+export const CRAWLER_FRAMES = 6;
+const CW = 76;
+const CH = 60;
+
+// Хвилястий «мазок» диму: ряд кіл, що тоншають до кінця
+function smokeStroke(g, x0, y0, angle, len, r0, phase, amp, color, alpha) {
+  const steps = 12;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const side = Math.sin(t * 5 + phase) * amp * t;
+    const x = x0 + Math.cos(angle) * len * t - Math.sin(angle) * side;
+    const y = y0 + Math.sin(angle) * len * t + Math.cos(angle) * side;
+    g.fillStyle(color, alpha * (1 - t * 0.6)).fillCircle(x, y, r0 * (1 - t * 0.8));
+  }
+}
+
+// Вигнуте щупальце (квадратична крива), що тоншає від r0 до r1
+function tendril(g, x0, y0, x1, y1, x2, y2, r0, r1, color, alpha) {
+  const steps = 14;
+  g.fillStyle(color, alpha);
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const u = 1 - t;
+    const x = u * u * x0 + 2 * u * t * x1 + t * t * x2;
+    const y = u * u * y0 + 2 * u * t * y1 + t * t * y2;
+    g.fillCircle(x, y, r0 + (r1 - r0) * t);
+  }
+}
+
+// Обрис тіні: кругла «голова» спереду (кут 0 — праворуч), позаду рване тіло, що розсипається
+function crawlerBody(cx, cy, rx, ry, ph, rag) {
+  const pts = [];
+  const n = 40;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const back = Math.max(0, -Math.cos(a)); // 0 спереду, 1 ззаду
+    const flick = 0.5 + 0.5 * Math.sin(a * 9 + ph * 2) * Math.sin(a * 4 - ph);
+    const k = 1 + back * back * (0.55 + rag * flick) + 0.05 * Math.sin(a * 5 + ph);
+    pts.push({ x: cx + Math.cos(a) * rx * k, y: cy + Math.sin(a) * ry * (1 - back * 0.15) });
+  }
+  return pts;
+}
+
+function makeCrawlerFrames(g) {
+  const cx = 44;
+  const cy = CH / 2;
+  for (let f = 0; f < CRAWLER_FRAMES; f++) {
+    const ph = (f / CRAWLER_FRAMES) * Math.PI * 2;
+    const jitter = makeRng(100 + f);
+    const breathe = 1 + 0.05 * Math.sin(ph);
+
+    // хвости диму позаду
+    [-0.45, 0, 0.45].forEach((spread, i) => {
+      smokeStroke(g, cx - 12, cy + spread * 10, Math.PI + spread * 0.7, 26 + i * 4, 6, ph + i * 1.7, 5, 0x2a1f3d, 0.55);
+    });
+    // лапки-щупальця: зігнуті, тоншають до кінця, перебирають по черзі
+    [-1, 1].forEach((side) => {
+      [0, 1, 2].forEach((k) => {
+        const step = Math.sin(ph + k * 2.1 + (side > 0 ? 0 : Math.PI));
+        const bx = cx + 5 - k * 8;
+        const by = cy + side * 6;
+        const kx = bx + 6 + step * 3 - k * 2;
+        const ky = by + side * 12;
+        const fx = bx - 5 + step * 5 - k * 3;
+        const fy = by + side * (19 - k * 1.5);
+        tendril(g, bx, by, kx, ky, fx, fy, 2.3, 0.5, 0x140e1d, 0.9);
+      });
+    });
+
+    // серпанок, напівпрозорий край, темне ядро з тонким контуром
+    g.fillStyle(0x4a3d6b, 0.16).fillPoints(wobble(crawlerBody(cx - 2, cy, 23 * breathe, 19 * breathe, ph, 0.6), jitter, 2, 5), true);
+    g.fillStyle(0x4a3d6b, 0.22).fillPoints(wobble(crawlerBody(cx, cy, 18 * breathe, 14 * breathe, ph, 0.5), jitter, 1.4, 5), true);
+    g.fillStyle(0x3a2d52, 0.7).fillPoints(wobble(crawlerBody(cx, cy, 15 * breathe, 11.5 * breathe, ph + 0.7, 0.45), jitter, 1, 5), true);
+    const core = wobble(crawlerBody(cx + 1, cy, 12 * breathe, 9.5 * breathe, ph + 1.4, 0.35), jitter, 0.6, 5);
+    g.fillStyle(0x140e1d, 1).fillPoints(core, true);
+    g.lineStyle(1.1, 0x07050b, 0.75).strokePoints(core, true, true);
+    // ледь помітні «жилки» на спині
+    g.lineStyle(1, 0x4a3d6b, 0.45);
+    g.lineBetween(cx - 12, cy - 2, cx - 2, cy - 4).lineBetween(cx - 11, cy + 3, cx - 1, cy + 2);
+
+    // очі: тліюче світло, світла серцевина, зіниця-щілина; в одному кадрі мружиться
+    const blink = f === 3 ? 0.3 : 1;
+    [-4, 4].forEach((dy) => {
+      const ex = cx + 7;
+      const ey = cy + dy;
+      g.fillStyle(0xff9b3d, 0.25).fillCircle(ex, ey, 4.5);
+      g.fillStyle(0xffc96b, 0.95).fillEllipse(ex, ey, 4.6, 3.4 * blink);
+      g.fillStyle(0xfff0c2, 1).fillEllipse(ex + 0.5, ey, 2.2, 1.7 * blink);
+      g.fillStyle(0x1a0d0d, 1).fillRect(ex + 0.1, ey - 1.4 * blink, 0.9, 2.8 * blink);
+    });
+    g.generateTexture(`crawler${f}`, CW, CH);
+    g.clear();
+  }
 }

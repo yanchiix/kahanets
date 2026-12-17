@@ -102,6 +102,23 @@ export const LIGHT = {
   emberEvery: 220, // мс між іскрами
 };
 
+// Розкладка HUD
+export const HUD = {
+  top: 10,
+  pad: 14,
+  leftW: 300,
+  centerW: 230,
+  rightW: 132,
+  panelH: 64,
+  oilBarW: 176,
+  oilBarH: 14,
+  oilColor: 0xf2b632,
+  oilColorLow: 0xd9452f,
+  hintY: 690,
+  warnY: 250,
+  toastY: 650,
+};
+
 export const FONT = {
   title: 'Georgia, "Times New Roman", serif',
   ui: '"Trebuchet MS", "Segoe UI", Arial, sans-serif',

@@ -131,3 +131,23 @@ export function lerpColor(c1, c2, k) {
   const b = Math.round(lerp(c1 & 255, c2 & 255, k));
   return (r << 16) | (g << 8) | b;
 }
+
+// Крапля полум'я: заокруглений низ радіусом w, вершина на висоті h, зсунута на sway
+export function teardrop(cx, by, w, h, sway) {
+  const pts = [];
+  const cy = by - w;
+  const steps = 8;
+  for (let i = steps; i >= 0; i--) {
+    const u = i / steps;
+    pts.push({ x: cx + sway * u * u + w * Math.pow(1 - u, 1.2), y: cy - u * (h - w) });
+  }
+  for (let i = 1; i < 10; i++) {
+    const a = (i / 10) * Math.PI;
+    pts.push({ x: cx + w * Math.cos(a), y: cy + w * Math.sin(a) });
+  }
+  for (let i = 0; i <= steps; i++) {
+    const u = i / steps;
+    pts.push({ x: cx + sway * u * u - w * Math.pow(1 - u, 1.2), y: cy - u * (h - w) });
+  }
+  return pts;
+}

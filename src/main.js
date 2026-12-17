@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
 import { BALANCE } from './config/balance.js';
 import BootScene from './scenes/BootScene.js';
+import MenuScene from './scenes/MenuScene.js';
 import GameScene from './scenes/GameScene.js';
+import EndScene from './scenes/EndScene.js';
 
 const config = {
   type: Phaser.AUTO,
@@ -11,7 +13,7 @@ const config = {
   backgroundColor: '#14100c',
   physics: { default: 'arcade', arcade: { debug: false } },
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-  scene: [BootScene, GameScene],
+  scene: [BootScene, MenuScene, GameScene, EndScene],
 };
 
 window.__game = new Phaser.Game(config);

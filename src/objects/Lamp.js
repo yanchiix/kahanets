@@ -1,7 +1,7 @@
 // Каганець: рівень олії F, радіус світла R і живе полум'я (GDD 5.2).
 import { BALANCE } from '../config/balance.js';
 import { DEPTH, LIGHT } from '../config/style.js';
-import { flickerNoise, noise1 } from '../art.js';
+import { flickerNoise, noise1, teardrop } from '../art.js';
 
 const L = BALANCE.lamp;
 const M = BALANCE.map;
@@ -157,7 +157,7 @@ export default class Lamp {
       const h = LIGHT.flameHeight * s * kh * (0.8 + 0.45 * n1);
       const w = LIGHT.flameWidth * s * kw * (0.85 + 0.3 * n2);
       const sway = (flickerNoise(t * 1.4, 20 + k) - 0.5) * 6 * s;
-      g.fillStyle(color, alpha).fillPoints(this.teardrop(this.fx, this.fy + 1, w, h, sway), true);
+      g.fillStyle(color, alpha).fillPoints(teardrop(this.fx, this.fy + 1, w, h, sway), true);
     });
 
     const hn = flickerNoise(t * 3, 5);
@@ -168,25 +168,5 @@ export default class Lamp {
     this.embers.setPosition(this.fx, this.fy - LIGHT.flameHeight * s * 0.8);
     if (this.lit && !this.embers.emitting) this.embers.start();
     if (!this.lit) this.embers.stop();
-  }
-
-  // Крапля: заокруглений низ радіусом w, вершина на висоті h, зсунута на sway
-  teardrop(cx, by, w, h, sway) {
-    const pts = [];
-    const cy = by - w;
-    const steps = 8;
-    for (let i = steps; i >= 0; i--) {
-      const u = i / steps;
-      pts.push({ x: cx + sway * u * u + w * Math.pow(1 - u, 1.2), y: cy - u * (h - w) });
-    }
-    for (let i = 1; i < 10; i++) {
-      const a = (i / 10) * Math.PI;
-      pts.push({ x: cx + w * Math.cos(a), y: cy + w * Math.sin(a) });
-    }
-    for (let i = 0; i <= steps; i++) {
-      const u = i / steps;
-      pts.push({ x: cx + sway * u * u - w * Math.pow(1 - u, 1.2), y: cy - u * (h - w) });
-    }
-    return pts;
   }
 }
