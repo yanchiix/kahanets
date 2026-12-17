@@ -4,6 +4,7 @@ import { DEPTH, FONT, HUD, COLORS } from '../config/style.js';
 import { TEXTS } from '../config/texts.js';
 import { drawPanel } from './Ornament.js';
 import { teardrop } from '../art.js';
+import SoundToggle from './SoundToggle.js';
 
 const W = BALANCE.world.width;
 const TXT = { fontFamily: FONT.ui, color: COLORS.uiText, stroke: '#1b1410', strokeThickness: 3 };
@@ -107,6 +108,8 @@ export default class Hud {
       .setOrigin(0, 1)
       .setDepth(d + 1)
       .setAlpha(0.75);
+    // звук — у правому нижньому куті
+    this.soundBtn = new SoundToggle(scene, W - HUD.soundX, BALANCE.world.height - HUD.soundY, d + 1);
   }
 
   toast(text, color = COLORS.uiAccent, ms = 1100) {

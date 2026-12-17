@@ -9,6 +9,8 @@ import Lamp from '../objects/Lamp.js';
 import Lighting from '../objects/Lighting.js';
 import Shadows from '../objects/Shadows.js';
 import Hud from '../objects/Hud.js';
+import { sound } from '../audio.js';
+import { AUDIO } from '../config/audio.js';
 
 const M = BALANCE.map;
 const PH = BALANCE.phases;
@@ -17,6 +19,7 @@ const UP = BALANCE.upgrades;
 const W = BALANCE.world.width;
 const BANNER_Y = 104; // під HUD, над хатою
 const TUTORIAL_MS = 3200; // скільки висять навчальні підказки
+const pan = (x) => (x / W) * 2 - 1; // панорама звуку за x на мапі
 
 // Параметри URL: ?fast — короткі фази (для відео), ?night=N — почати з дня N
 function readOptions() {
@@ -86,13 +89,22 @@ export default class GameScene extends Phaser.Scene {
     );
 
     // відгук на події тіней
-    this.events.on('lamp-stolen', (h) => this.floatText(this.lamp.x, this.lamp.y - 40, TEXTS.hud.stolen(h), COLORS.uiDanger));
+    this.events.on('lamp-stolen', (h) => {
+      this.floatText(this.lamp.x, this.lamp.y - 40, TEXTS.hud.stolen(h), COLORS.uiDanger);
+      sound.stolen();
+    });
     this.events.on('player-hit', () => {
       this.cameras.main.flash(160, 90, 20, 30);
       this.hud.toast(TEXTS.hud.hit, COLORS.uiDanger);
+      sound.hit();
     });
-    // шина подій сцени переживає перезапуск — знімаємо свої обробники
-    this.events.on('sutin-dash', () => this.hud.toast(TEXTS.hud.sutin, COLORS.uiDanger));
+    this.events.on('sutin-dash', (x) => {
+      this.hud.toast(TEXTS.hud.sutin, COLORS.uiDanger);
+      sound.sutinDash(pan(x));
+    });
+    this.events.on('wave-warning', (x) => sound.warning(pan(x)));
+    this.events.on('sutin-spawn', (x) => sound.sutinAppear(pan(x)));
+    this.events.on('shadow-melt', (x) => sound.melt(pan(x)));
     // коліщатко миші: вгору — розпалити, вниз — притишити
     this.input.on('wheel', (_p, _o, _dx, dy) => {
       if (dy !== 0) this.pressed[dy < 0 ? 'R' : 'Q'] = true;
@@ -102,9 +114,13 @@ export default class GameScene extends Phaser.Scene {
       if (this.n === 1) this.hud.toast(TEXTS.tutorial.warning, COLORS.uiAccent, TUTORIAL_MS);
     });
     this.usedEvents = [];
+    // шина подій сцени переживає перезапуск — знімаємо свої обробники
     this.events.once('shutdown', () =>
-      this.events.off('lamp-stolen').off('player-hit').off('sutin-dash').off('resume').off('first-warning')
+      ['lamp-stolen', 'player-hit', 'sutin-dash', 'resume', 'first-warning', 'wave-warning', 'sutin-spawn', 'shadow-melt'].forEach(
+        (e) => this.events.off(e)
+      )
     );
+    this.lastTick = 0; // відлік згасання — тікання щосекунди
     this.pourFx = this.add
       .particles(0, 0, 'spark', {
         lifespan: { min: 300, max: 600 },
@@ -154,6 +170,7 @@ export default class GameScene extends Phaser.Scene {
     const [title, ...rest] = TEXTS.nights[this.n - 1].split('. ');
     const ev = this.event ? TEXTS.events[this.event] : null;
     this.showBanner(title, ev ? `${ev.name}. ${ev.desc}` : rest.join('. '));
+    sound.nightfall();
     if (this.n === 1) {
       this.time.delayedCall(600, () => this.hud.toast(TEXTS.tutorial.flame, COLORS.uiAccent, TUTORIAL_MS));
       this.time.delayedCall(this.dur.night * 0.45 * 1000, () => {
@@ -176,6 +193,7 @@ export default class GameScene extends Phaser.Scene {
       return;
     }
     this.showBanner(TEXTS.dawn, '');
+    sound.dawn();
   }
 
   // Кінець світанку: якщо є мед — вікно покращень (гра на паузі), інакше одразу новий день
@@ -217,7 +235,10 @@ export default class GameScene extends Phaser.Scene {
   changeFlame(step) {
     if (this.phase !== 'night') return this.hud.toast(TEXTS.hints.flameDay);
     if (!this.lamp.lit) return this.hud.toast(TEXTS.hints.flashNoLight, COLORS.uiDanger);
-    if (this.lamp.setLevel(this.lamp.level + step)) this.hud.flamePulse();
+    if (this.lamp.setLevel(this.lamp.level + step)) {
+      this.hud.flamePulse();
+      sound.flame(step > 0);
+    }
     return null;
   }
 
@@ -232,6 +253,7 @@ export default class GameScene extends Phaser.Scene {
     this.flashes += 1;
     const R = this.lamp.lightRadius * F.radiusMult;
     this.lamp.flash();
+    sound.flash();
     this.shadows.flashKill(R);
     this.flashFx(R);
     return null;
@@ -264,6 +286,8 @@ export default class GameScene extends Phaser.Scene {
     if (this.over) return;
     this.over = true;
     this.player.stop();
+    if (win) sound.victory();
+    else sound.defeat();
     const stats = {
       win,
       reason,
@@ -362,6 +386,7 @@ export default class GameScene extends Phaser.Scene {
             this.jugsPoured += 1;
             this.pourT = BALANCE.lamp.pourInterval;
             this.pourFx.explode(8, lamp.fx, lamp.fy - 6);
+            sound.pour();
             this.floatText(lamp.x, lamp.y - 46, TEXTS.hud.poured(BALANCE.lamp.J), COLORS.uiAccent);
           }
         }
@@ -387,19 +412,24 @@ export default class GameScene extends Phaser.Scene {
         hint = H.honey;
         if (pressed && this.farm.takeHoney(h)) {
           p.honey += BALANCE.honey.perHive;
+          sound.honey();
           this.floatText(h.x, h.y - 50, H.honeyGot, COLORS.uiAccent);
         }
       }
     } else {
       const b = this.farm.nearestBarrel(p.x, feetY, P.interactRadius + 6);
       if (b) {
-        if (b.jugs === 0) hint = H.empty;
+        if (b.jugs === 0) {
+          hint = H.empty;
+          if (pressed) sound.knock(); // гулко — порожньо
+        }
         else if (p.jugs >= p.capacity) hint = H.handsFull;
         else {
           hint = H.take; // скільки лишилось — не кажемо
           if ((pressed || E.isDown) && this.pickCd <= 0 && this.farm.takeJug(b)) {
             p.jugs += 1;
             this.pickCd = P.pickupInterval;
+            sound.pickup();
             this.tweens.add({ targets: b.sprite, scaleY: 0.9, duration: 70, yoyo: true });
           }
         }
@@ -458,6 +488,29 @@ export default class GameScene extends Phaser.Scene {
     });
   }
 
+  // Атмосфера звуку: ніч, вітер, полум'я поруч, тривога при малій олії, відлік згасання
+  updateSound(dt, level) {
+    const lamp = this.lamp;
+    const d = Phaser.Math.Distance.Between(this.player.x, this.player.y, lamp.x, lamp.y);
+    const near = Math.max(0, 1 - d / AUDIO.lamp.hearRadius) ** 1.3;
+    const night = this.phase === 'night';
+    sound.update(dt, {
+      night: level,
+      wind: this.event === 'wind' ? AUDIO.night.windEvent : 1,
+      lampNear: lamp.lit ? near * (lamp.ignite ?? 1) * (0.6 + 0.4 * lamp.flameCfg.radius) : 0,
+      flame: lamp.level,
+      lowOil: night && lamp.lit && lamp.lowOil && !this.over,
+    });
+    // каганець згас — тікає відлік
+    if (night && !lamp.lit && !this.over) {
+      const sec = Math.floor(lamp.outTimer);
+      if (sec !== this.lastTick) {
+        this.lastTick = sec;
+        sound.tick();
+      }
+    } else this.lastTick = -1;
+  }
+
   // ---------- цикл ----------
 
   update(time, deltaMs) {
@@ -470,6 +523,7 @@ export default class GameScene extends Phaser.Scene {
       // P — запасна клавіша паузи: у повноекранному режимі Esc забирає браузер
       const pause = this.consume('ESC') | this.consume('P'); // обидва прапорці скидаються
       if (pause) {
+        sound.pause(true);
         this.scene.launch('Pause');
         this.scene.pause();
         return;
@@ -496,6 +550,7 @@ export default class GameScene extends Phaser.Scene {
 
     const { level, grade } = this.atmosphere();
     this.lamp.update(dt, time);
+    this.updateSound(dt, level);
     this.lighting.update(level, grade, this.lamp, this.player, time);
     this.farm.update(time, level > 0.5);
     this.hud.update(

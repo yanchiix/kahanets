@@ -4,6 +4,9 @@ import { FONT, COLORS } from '../config/style.js';
 import { TEXTS } from '../config/texts.js';
 import { drawBand, drawPanel } from '../objects/Ornament.js';
 import LampArt from '../objects/LampArt.js';
+import SoundToggle from '../objects/SoundToggle.js';
+import { sound } from '../audio.js';
+import { AUDIO } from '../config/audio.js';
 
 const W = BALANCE.world.width;
 const H = BALANCE.world.height;
@@ -16,6 +19,7 @@ export default class EndScene extends Phaser.Scene {
 
   create(data) {
     const win = !!data.win;
+    this.win = win;
     const bg = this.add.graphics();
     if (win) {
       bg.fillGradientStyle(0xffe3b3, 0xffe3b3, 0xd9826a, 0xd9826a, 1).fillRect(0, 0, W, H);
@@ -82,15 +86,19 @@ export default class EndScene extends Phaser.Scene {
     const go = (key) => {
       if (this.leaving) return;
       this.leaving = true;
+      sound.click();
       this.cameras.main.fadeOut(450, 0, 0, 0);
       this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start(key));
     };
     this.input.keyboard.once('keydown-ENTER', () => go('Game'));
     this.input.keyboard.once('keydown-M', () => go('Menu'));
+    new SoundToggle(this, W - 76, H - 66, 10, win);
     this.cameras.main.fadeIn(win ? 1200 : 700, win ? 255 : 0, win ? 236 : 0, win ? 200 : 0);
   }
 
-  update(time) {
+  update(time, delta) {
     this.lampArt.update(time);
+    // перемога — ранок із птахами й каганцем, поразка — темрява й гул
+    sound.update(delta / 1000, this.win ? { night: 0, lampNear: AUDIO.lamp.menu * 0.6, flame: 1 } : { night: 0.8, lampNear: 0 });
   }
 }

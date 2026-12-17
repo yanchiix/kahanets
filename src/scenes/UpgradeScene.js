@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { sound } from '../audio.js';
 import { BALANCE } from '../config/balance.js';
 import { FONT, COLORS, DEPTH } from '../config/style.js';
 import { TEXTS } from '../config/texts.js';
@@ -117,6 +118,7 @@ export default class UpgradeScene extends Phaser.Scene {
   }
 
   choose(key) {
+    sound.click();
     if (this.done) return;
     this.done = true;
     const game = this.scene.get('Game');

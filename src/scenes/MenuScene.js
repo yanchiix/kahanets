@@ -4,9 +4,13 @@ import { FONT, COLORS } from '../config/style.js';
 import { TEXTS } from '../config/texts.js';
 import { drawBand, drawFlower, drawPanel } from '../objects/Ornament.js';
 import LampArt from '../objects/LampArt.js';
+import SoundToggle from '../objects/SoundToggle.js';
+import { sound } from '../audio.js';
+import { AUDIO } from '../config/audio.js';
 
 const W = BALANCE.world.width;
 const H = BALANCE.world.height;
+const MENU_NIGHT = 0.35; // наскільки «нічна» атмосфера звуку в меню
 
 // Головне меню: назва, логлайн, живий каганець, короткі правила
 export default class MenuScene extends Phaser.Scene {
@@ -44,7 +48,7 @@ export default class MenuScene extends Phaser.Scene {
         fontSize: '20px',
         color: '#d9cdb4',
         align: 'center',
-        wordWrap: { width: 760 },
+        wordWrap: { width: 1000 },
       })
       .setOrigin(0.5);
 
@@ -87,9 +91,12 @@ export default class MenuScene extends Phaser.Scene {
       .setOrigin(0.5);
     this.tweens.add({ targets: this.prompt, alpha: 0.45, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
 
+    new SoundToggle(this, W - 76, H - 66, 10);
+
     const start = () => {
       if (this.starting) return;
       this.starting = true;
+      sound.click();
       this.cameras.main.fadeOut(500, 0, 0, 0);
       this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Game'));
     };
@@ -99,7 +106,9 @@ export default class MenuScene extends Phaser.Scene {
     this.cameras.main.fadeIn(600, 0, 0, 0);
   }
 
-  update(time) {
+  update(time, delta) {
     this.lampArt.update(time);
+    // меню: потріскує каганець, легкий нічний гул і вітер
+    sound.update(delta / 1000, { night: MENU_NIGHT, lampNear: AUDIO.lamp.menu, flame: 1, menu: true });
   }
 }

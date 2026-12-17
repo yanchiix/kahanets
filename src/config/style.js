@@ -126,6 +126,8 @@ export const HUD = {
   rightW: 132,
   panelH: 64,
   flameW: 170, // панель сили полум'я
+  soundX: 44, // кнопка звуку: відступ від правого краю
+  soundY: 18, // і від нижнього
   gap: 12, // між панелями
   oilBarW: 176,
   oilBarH: 14,
@@ -134,6 +136,13 @@ export const HUD = {
   hintY: 690,
   warnY: 250,
   toastY: 650,
+};
+
+// Кнопка звуку
+export const SOUND_ICON = {
+  dark: { on: 0xf2e6c8, off: 0x9a8a72, label: '#b9ad94', labelOff: '#8a7d68' }, // на темному тлі
+  light: { on: 0x6b3a20, off: 0xa88a6a, label: '#6b3a20', labelOff: '#a88a6a' }, // на світлому (перемога)
+  cross: 0xd9452f,
 };
 
 export const FONT = {

@@ -6,6 +6,7 @@ import GameScene from './scenes/GameScene.js';
 import EndScene from './scenes/EndScene.js';
 import PauseScene from './scenes/PauseScene.js';
 import UpgradeScene from './scenes/UpgradeScene.js';
+import { sound } from './audio.js';
 
 const config = {
   type: Phaser.AUTO,
@@ -18,4 +19,6 @@ const config = {
   scene: [BootScene, MenuScene, GameScene, EndScene, PauseScene, UpgradeScene],
 };
 
+sound.init();
+window.__sound = sound; // для налагодження, як і __game
 window.__game = new Phaser.Game(config);

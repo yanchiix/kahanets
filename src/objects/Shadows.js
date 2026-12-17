@@ -117,6 +117,7 @@ export default class Shadows {
       let spot = this.edgeSpot();
       for (let tries = 0; tries < 5 && sides.includes(spot.side); tries++) spot = this.edgeSpot();
       sides.push(spot.side);
+      this.scene.events.emit('wave-warning', spot.x);
       const count = Math.ceil((wave.size - wave.spots.length) / (wave.sides - k)); // порівну між боками
       for (let i = 0; i < count; i++) {
         const along = spot.side === 'left' || spot.side === 'right';
@@ -198,6 +199,7 @@ export default class Shadows {
   }
 
   spawnSutin(x, y) {
+    this.scene.events.emit('sutin-spawn', x);
     const sprite = this.scene.add.sprite(x, y, 'sutin0').setDepth(DEPTH.shadows).setAlpha(0).setOrigin(0.5, 0.8);
     sprite.play({ key: 'sutinDrift', startFrame: Phaser.Math.Between(0, SUTIN_FRAMES - 1) });
     this.list.push({
@@ -334,7 +336,7 @@ export default class Shadows {
       s.widest = Math.max(s.widest, R);
       if (!lamp.lit || lamp.lowOil || s.widest - R >= SU.shrinkTrigger) s.state = 'dash';
     }
-    if (s.state === 'dash' && prev !== 'dash') this.scene.events.emit('sutin-dash');
+    if (s.state === 'dash' && prev !== 'dash') this.scene.events.emit('sutin-dash', sp.x);
 
     let tx;
     let ty;
@@ -391,7 +393,10 @@ export default class Shadows {
     const s = this.list[i];
     const { x, y } = s.sprite;
     this.smoke.explode(melted ? 10 : 7, x, y);
-    if (melted) this.cinders.explode(6, x, y);
+    if (melted) {
+      this.cinders.explode(6, x, y);
+      this.scene.events.emit('shadow-melt', x);
+    }
     s.sprite.destroy();
     this.list.splice(i, 1);
   }

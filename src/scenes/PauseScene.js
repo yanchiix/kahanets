@@ -3,6 +3,8 @@ import { BALANCE } from '../config/balance.js';
 import { FONT, COLORS, DEPTH } from '../config/style.js';
 import { TEXTS } from '../config/texts.js';
 import { drawPanel, drawBand } from '../objects/Ornament.js';
+import SoundToggle from '../objects/SoundToggle.js';
+import { sound } from '../audio.js';
 
 const W = BALANCE.world.width;
 const H = BALANCE.world.height;
@@ -28,7 +30,10 @@ export default class PauseScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
+    new SoundToggle(this, W / 2 - 12, py + ph - 22, DEPTH.overlay);
+
     const resume = () => {
+      sound.pause(false);
       this.scene.stop();
       this.scene.resume('Game');
     };
